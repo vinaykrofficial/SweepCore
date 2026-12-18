@@ -2,6 +2,7 @@ package com.sweepcore.cleaner
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,7 @@ import com.sweepcore.cleaner.ui.screens.CleanerScreen
 import com.sweepcore.cleaner.ui.screens.DashboardScreen
 import com.sweepcore.cleaner.ui.screens.MediaAnalyzerScreen
 import com.sweepcore.cleaner.ui.screens.OptimizerScreen
+import com.sweepcore.cleaner.ui.screens.SettingsScreen
 
 private data class NavDestination(
     val key: NavKey,
@@ -60,9 +62,14 @@ private val DESTINATIONS = listOf(
 @Composable
 fun MainNavigation(vm: SweepCoreViewModel) {
     var currentTab by remember { mutableStateOf<NavKey>(DashboardKey) }
+    var showSettings by remember { mutableStateOf(false) }
     val state by vm.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+
+    BackHandler(enabled = showSettings) {
+        showSettings = false
+    }
 
     LaunchedEffect(vm) {
         vm.messages.collect { msg ->
@@ -73,32 +80,47 @@ fun MainNavigation(vm: SweepCoreViewModel) {
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
-            NavigationBar {
-                DESTINATIONS.forEach { dest ->
-                    NavigationBarItem(
-                        selected = currentTab == dest.key,
-                        onClick = { currentTab = dest.key },
-                        icon = { Icon(dest.icon, contentDescription = dest.label) },
-                        label = { Text(dest.label, maxLines = 1) }
-                    )
+            if (!showSettings) {
+                NavigationBar {
+                    DESTINATIONS.forEach { dest ->
+                        NavigationBarItem(
+                            selected = currentTab == dest.key,
+                            onClick = { currentTab = dest.key },
+                            icon = { Icon(dest.icon, contentDescription = dest.label) },
+                            label = { Text(dest.label, maxLines = 1) }
+                        )
+                    }
                 }
             }
         }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding)) {
-            when (currentTab) {
-                DashboardKey -> DashboardScreen(
+            if (showSettings) {
+                SettingsScreen(
                     state = state,
                     vm = vm,
-                    onOpenCleanerCategory = { category ->
-                        vm.selectJunkCategory(category)
-                        currentTab = CleanerKey
-                    }
+                    onBack = { showSettings = false }
                 )
-                CleanerKey -> CleanerScreen(state = state, vm = vm)
-                MediaKey -> MediaAnalyzerScreen(state = state, vm = vm)
-                AppsKey -> AppsScreen(state = state, vm = vm)
-                HealthKey -> OptimizerScreen(state = state, vm = vm)
+            } else {
+                when (currentTab) {
+                    DashboardKey -> DashboardScreen(
+                        state = state,
+                        vm = vm,
+                        onOpenCleanerCategory = { category ->
+                            vm.selectJunkCategory(category)
+                            currentTab = CleanerKey
+                        },
+                        onOpenSettings = { showSettings = true }
+                    )
+                    CleanerKey -> CleanerScreen(state = state, vm = vm)
+                    MediaKey -> MediaAnalyzerScreen(state = state, vm = vm)
+                    AppsKey -> AppsScreen(state = state, vm = vm)
+                    HealthKey -> OptimizerScreen(
+                        state = state,
+                        vm = vm,
+                        onOpenSettings = { showSettings = true }
+                    )
+                }
             }
         }
     }

@@ -8,10 +8,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sweepcore.cleaner.core.model.ThemeMode
 import com.sweepcore.cleaner.ui.SweepCoreViewModel
 import com.sweepcore.cleaner.ui.theme.SweepCoreTheme
 
@@ -31,7 +36,23 @@ class MainActivity : ComponentActivity() {
         requestRuntimeMediaPermissions()
 
         setContent {
-            SweepCoreTheme {
+            val state by viewModel.uiState.collectAsStateWithLifecycle()
+            val darkTheme = when (state.config.themeMode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+
+            LaunchedEffect(state.config.autoCheckUpdatesOnLaunch) {
+                if (state.config.autoCheckUpdatesOnLaunch && state.updateInfo == null && !state.isCheckingUpdates) {
+                    viewModel.checkForUpdates()
+                }
+            }
+
+            SweepCoreTheme(
+                darkTheme = darkTheme,
+                dynamicColor = state.config.dynamicColor
+            ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background

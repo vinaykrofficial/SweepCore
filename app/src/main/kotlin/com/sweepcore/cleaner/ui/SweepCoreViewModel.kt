@@ -1,12 +1,15 @@
 package com.sweepcore.cleaner.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sweepcore.cleaner.SweepCoreApp
 import com.sweepcore.cleaner.core.data.Formatters
 import com.sweepcore.cleaner.core.data.accessibility.CacheCleanerAccessibilityService
+import com.sweepcore.cleaner.core.data.update.ApkInstallOutcome
 import com.sweepcore.cleaner.core.model.AppSortOption
+import com.sweepcore.cleaner.core.model.AppUpdateInfo
 import com.sweepcore.cleaner.core.model.BatteryHealthSnapshot
 import com.sweepcore.cleaner.core.model.BatteryHogApp
 import com.sweepcore.cleaner.core.model.CleanScheduleConfig
@@ -18,6 +21,7 @@ import com.sweepcore.cleaner.core.model.DuplicateGroup
 import com.sweepcore.cleaner.core.model.InstalledAppInfo
 import com.sweepcore.cleaner.core.model.JunkCategory
 import com.sweepcore.cleaner.core.model.JunkItem
+import com.sweepcore.cleaner.core.model.LocalApkInfo
 import com.sweepcore.cleaner.core.model.MediaCandidate
 import com.sweepcore.cleaner.core.model.PermissionAuditEntry
 import com.sweepcore.cleaner.core.model.ScanHistoryEntry
@@ -25,6 +29,7 @@ import com.sweepcore.cleaner.core.model.ShizukuState
 import com.sweepcore.cleaner.core.model.StorageHealthSnapshot
 import com.sweepcore.cleaner.core.model.StorageNode
 import com.sweepcore.cleaner.core.model.StorageOverview
+import com.sweepcore.cleaner.core.model.ThemeMode
 import com.sweepcore.cleaner.core.model.TrashEntry
 import com.sweepcore.cleaner.core.model.WhitelistRule
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -68,7 +73,16 @@ data class SweepUiState(
     val batteryHogs: List<BatteryHogApp> = emptyList(),
     val permissionAudits: List<PermissionAuditEntry> = emptyList(),
     val config: CleanScheduleConfig = CleanScheduleConfig(),
-    val showWirelessAdbDialog: Boolean = false
+    val showWirelessAdbDialog: Boolean = false,
+    val canInstallUnknownApps: Boolean = false,
+    val isCheckingUpdates: Boolean = false,
+    val updateInfo: AppUpdateInfo? = null,
+    val updateStatusMessage: String? = null,
+    val downloadProgress: Float? = null,
+    val downloadedUpdatePath: String? = null,
+    val isScanningApks: Boolean = false,
+    val localApks: List<LocalApkInfo> = emptyList(),
+    val pickedApk: LocalApkInfo? = null
 )
 
 class SweepCoreViewModel(application: Application) : AndroidViewModel(application) {
@@ -105,10 +119,12 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
         container.shizukuBridge.refreshState()
         val allFiles = container.storageScanner.hasAllFilesAccess()
         val usage = container.appManager.hasUsageStatsPermission()
+        val canInstall = container.appUpdater.canRequestPackageInstalls()
         _uiState.update {
             it.copy(
                 hasAllFilesAccess = allFiles,
                 hasUsageStatsAccess = usage,
+                canInstallUnknownApps = canInstall,
                 trashEntries = container.db.getTrashEntries(),
                 whitelistRules = container.db.getWhitelistRules(),
                 scanHistory = container.db.getScanHistory(),
@@ -166,7 +182,7 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun cleanSelectedJunk(moveToTrash: Boolean = true) {
+    fun cleanSelectedJunk(moveToTrash: Boolean? = null) {
         viewModelScope.launch {
             val selected = _uiState.value.junkItems.filter { it.selected }
             if (selected.isEmpty()) {
@@ -177,7 +193,7 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
             val result = container.storageScanner.cleanItems(
                 items = selected,
                 dryRun = cfg.dryRunMode,
-                moveToTrash = moveToTrash,
+                moveToTrash = moveToTrash ?: cfg.moveToTrashByDefault,
                 retentionDays = cfg.trashRetentionDays
             )
             val remaining = if (result.wasDryRun) {
@@ -208,7 +224,7 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
                 return@launch
             }
             val cfg = _uiState.value.config
-            val res = container.storageScanner.cleanItems(items, cfg.dryRunMode, true, cfg.trashRetentionDays)
+            val res = container.storageScanner.cleanItems(items, cfg.dryRunMode, cfg.moveToTrashByDefault, cfg.trashRetentionDays)
             val remaining = if (res.wasDryRun) _uiState.value.junkItems else _uiState.value.junkItems.filterNot { it.category == category }
             val overview = container.storageScanner.getStorageOverview(remaining)
             _uiState.update {
@@ -542,6 +558,100 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun setThemeMode(mode: ThemeMode) {
+        updateConfig { it.copy(themeMode = mode) }
+    }
+
+    fun checkForUpdates() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isCheckingUpdates = true, updateStatusMessage = null) }
+            val includePre = _uiState.value.config.includePreReleases
+            container.appUpdater.checkForUpdate(includePre)
+                .onSuccess { info ->
+                    val status = when {
+                        info == null -> "No APK releases found in repository yet."
+                        info.isNewerThanInstalled -> "Update available: ${info.tagName}"
+                        else -> "You are up to date (${info.tagName})"
+                    }
+                    _uiState.update {
+                        it.copy(
+                            isCheckingUpdates = false,
+                            updateInfo = info,
+                            updateStatusMessage = status
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            isCheckingUpdates = false,
+                            updateStatusMessage = "Update check failed: ${err.message}"
+                        )
+                    }
+                }
+        }
+    }
+
+    fun downloadAndInstallUpdate(useShizuku: Boolean = false) {
+        val info = _uiState.value.updateInfo ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(downloadProgress = 0f, updateStatusMessage = "Downloading ${info.apkAssetName}...") }
+            container.appUpdater.downloadUpdateApk(info) { progress ->
+                _uiState.update { it.copy(downloadProgress = progress) }
+            }.onSuccess { file ->
+                _uiState.update {
+                    it.copy(
+                        downloadProgress = null,
+                        downloadedUpdatePath = file.absolutePath,
+                        updateStatusMessage = "Downloaded ${file.name}"
+                    )
+                }
+                installLocalApk(file.absolutePath, useShizuku)
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        downloadProgress = null,
+                        updateStatusMessage = "Download failed: ${err.message}"
+                    )
+                }
+                _messages.emit("Download failed: ${err.message}")
+            }
+        }
+    }
+
+    fun scanLocalApks() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isScanningApks = true) }
+            val apks = container.appUpdater.scanLocalApks()
+            _uiState.update { it.copy(isScanningApks = false, localApks = apks) }
+        }
+    }
+
+    fun importApkFromUri(uri: Uri) {
+        viewModelScope.launch {
+            container.appUpdater.importApkFromUri(uri)
+                .onSuccess { apk ->
+                    _uiState.update { it.copy(pickedApk = apk) }
+                    scanLocalApks()
+                    _messages.emit("Loaded ${apk.appLabel} v${apk.versionName}")
+                }
+                .onFailure { err ->
+                    _messages.emit("Could not read APK: ${err.message}")
+                }
+        }
+    }
+
+    fun installLocalApk(apkPath: String, useShizuku: Boolean = false) {
+        viewModelScope.launch {
+            val res = container.appUpdater.installApk(apkPath, useShizuku)
+            if (res.outcome == ApkInstallOutcome.INSTALL_PERMISSION_REQUIRED) {
+                container.appUpdater.openUnknownSourcesSettings()
+            }
+            _messages.emit(res.message)
+        }
+    }
+
+    fun openUnknownSourcesSettings() = container.appUpdater.openUnknownSourcesSettings()
     fun openAllFilesSettings() = container.deviceHealth.openAllFilesAccessSettings()
     fun openUsageAccessSettings() = container.deviceHealth.openUsageAccessSettings()
     fun openAccessibilitySettings() = container.deviceHealth.openAccessibilitySettings()

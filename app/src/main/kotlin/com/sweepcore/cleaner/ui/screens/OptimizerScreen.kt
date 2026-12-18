@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -53,7 +54,8 @@ import kotlin.math.roundToInt
 @Composable
 fun OptimizerScreen(
     state: SweepUiState,
-    vm: SweepCoreViewModel
+    vm: SweepCoreViewModel,
+    onOpenSettings: () -> Unit
 ) {
     LaunchedEffect(Unit) {
         vm.loadHealthAndPrivacy()
@@ -78,10 +80,15 @@ fun OptimizerScreen(
                     Text("Real hardware telemetry — zero placebo RAM killers", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Spacer(Modifier.width(8.dp))
-                FilledTonalButton(onClick = vm::loadHealthAndPrivacy) {
-                    Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Refresh", maxLines = 1, softWrap = false)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FilledTonalButton(onClick = vm::loadHealthAndPrivacy) {
+                        Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Refresh", maxLines = 1, softWrap = false)
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Rounded.Settings, contentDescription = "Settings")
+                    }
                 }
             }
         }

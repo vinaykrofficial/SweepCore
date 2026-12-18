@@ -26,11 +26,13 @@ import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -57,7 +59,8 @@ import com.sweepcore.cleaner.ui.theme.StatusWarning
 fun DashboardScreen(
     state: SweepUiState,
     vm: SweepCoreViewModel,
-    onOpenCleanerCategory: (JunkCategory) -> Unit
+    onOpenCleanerCategory: (JunkCategory) -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     val overview = state.storageOverview
     val totalJunkBytes = state.junkItems.filter { it.selected }.sumOf { it.sizeBytes }
@@ -73,7 +76,7 @@ fun DashboardScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "SweepCore",
                         style = MaterialTheme.typography.headlineMedium,
@@ -86,16 +89,21 @@ fun DashboardScreen(
                         color = if (state.config.dryRunMode) StatusWarning else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                ShizukuStatusPill(
-                    state = state.shizukuState,
-                    onClick = {
-                        if (state.shizukuState == ShizukuState.PERMISSION_REQUIRED) {
-                            vm.requestShizukuPermission()
-                        } else {
-                            vm.toggleWirelessAdbDialog(true)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    ShizukuStatusPill(
+                        state = state.shizukuState,
+                        onClick = {
+                            if (state.shizukuState == ShizukuState.PERMISSION_REQUIRED) {
+                                vm.requestShizukuPermission()
+                            } else {
+                                vm.toggleWirelessAdbDialog(true)
+                            }
                         }
+                    )
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Rounded.Settings, contentDescription = "Settings")
                     }
-                )
+                }
             }
         }
 

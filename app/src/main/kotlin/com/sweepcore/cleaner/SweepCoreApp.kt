@@ -11,6 +11,7 @@ import com.sweepcore.cleaner.core.data.media.MediaOptimizerRepository
 import com.sweepcore.cleaner.core.data.prefs.SweepCorePreferences
 import com.sweepcore.cleaner.core.data.shizuku.ShizukuBridge
 import com.sweepcore.cleaner.core.data.storage.StorageScannerRepository
+import com.sweepcore.cleaner.core.data.update.AppUpdateInstallerRepository
 import com.sweepcore.cleaner.core.model.CleanScheduleConfig
 import com.sweepcore.cleaner.core.worker.ScheduledCleanWorker
 import java.util.concurrent.TimeUnit
@@ -30,6 +31,9 @@ class AppContainer(app: Application) {
     }
     val deviceHealth: DeviceHealthRepository by lazy {
         DeviceHealthRepository(app)
+    }
+    val appUpdater: AppUpdateInstallerRepository by lazy {
+        AppUpdateInstallerRepository(app, shizukuBridge)
     }
 }
 

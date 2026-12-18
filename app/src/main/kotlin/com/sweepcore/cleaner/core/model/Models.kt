@@ -225,6 +225,12 @@ data class WhitelistRule(
     val createdAtMs: Long
 )
 
+enum class ThemeMode(val label: String) {
+    SYSTEM("System"),
+    LIGHT("Light"),
+    DARK("Dark")
+}
+
 data class CleanScheduleConfig(
     val dryRunMode: Boolean = false,
     val trashRetentionDays: Int = 7,
@@ -236,7 +242,59 @@ data class CleanScheduleConfig(
     val autoCleanIntervalDays: Int = 7,
     val autoCleanApks: Boolean = true,
     val autoCleanEmptyTemp: Boolean = true,
-    val autoPurgeExpiredTrash: Boolean = true
+    val autoPurgeExpiredTrash: Boolean = true,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val dynamicColor: Boolean = false,
+    val includePreReleases: Boolean = true,
+    val moveToTrashByDefault: Boolean = true,
+    val autoCheckUpdatesOnLaunch: Boolean = false
+)
+
+@Serializable
+data class GitHubReleaseAssetDto(
+    val name: String = "",
+    val size: Long = 0L,
+    val browser_download_url: String = "",
+    val content_type: String = ""
+)
+
+@Serializable
+data class GitHubReleaseDto(
+    val tag_name: String = "",
+    val name: String = "",
+    val body: String = "",
+    val prerelease: Boolean = false,
+    val draft: Boolean = false,
+    val published_at: String = "",
+    val html_url: String = "",
+    val assets: List<GitHubReleaseAssetDto> = emptyList()
+)
+
+data class AppUpdateInfo(
+    val tagName: String,
+    val title: String,
+    val releaseNotes: String,
+    val isPreRelease: Boolean,
+    val publishedAt: String,
+    val apkAssetName: String,
+    val apkDownloadUrl: String,
+    val apkSizeBytes: Long,
+    val isNewerThanInstalled: Boolean,
+    val htmlUrl: String
+)
+
+data class LocalApkInfo(
+    val path: String,
+    val fileName: String,
+    val packageName: String,
+    val appLabel: String,
+    val versionName: String,
+    val versionCode: Long,
+    val minSdk: Int,
+    val targetSdk: Int,
+    val sizeBytes: Long,
+    val installedVersionCode: Long?,
+    val lastModifiedMs: Long
 )
 
 data class ScanHistoryEntry(

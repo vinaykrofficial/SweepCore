@@ -8,3 +8,4 @@ import kotlinx.serialization.Serializable
 @Serializable data object MediaKey : NavKey
 @Serializable data object AppsKey : NavKey
 @Serializable data object HealthKey : NavKey
+@Serializable data object SettingsKey : NavKey

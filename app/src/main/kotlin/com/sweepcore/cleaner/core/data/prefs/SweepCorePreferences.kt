@@ -6,8 +6,10 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.sweepcore.cleaner.core.model.CleanScheduleConfig
+import com.sweepcore.cleaner.core.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -28,42 +30,20 @@ class SweepCorePreferences(private val context: Context) {
         val AUTO_CLEAN_APKS = booleanPreferencesKey("auto_clean_apks")
         val AUTO_CLEAN_EMPTY_TEMP = booleanPreferencesKey("auto_clean_empty_temp")
         val AUTO_PURGE_TRASH = booleanPreferencesKey("auto_purge_trash")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        val INCLUDE_PRERELEASES = booleanPreferencesKey("include_prereleases")
+        val MOVE_TO_TRASH_DEFAULT = booleanPreferencesKey("move_to_trash_default")
+        val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
     }
 
-    val configFlow: Flow<CleanScheduleConfig> = context.sweepDataStore.data.map { prefs ->
-        CleanScheduleConfig(
-            dryRunMode = prefs[Keys.DRY_RUN_MODE] ?: false,
-            trashRetentionDays = prefs[Keys.TRASH_RETENTION_DAYS] ?: 7,
-            screenshotAgeDays = prefs[Keys.SCREENSHOT_AGE_DAYS] ?: 30,
-            downloadAgeDays = prefs[Keys.DOWNLOAD_AGE_DAYS] ?: 60,
-            jpegQuality = prefs[Keys.JPEG_QUALITY] ?: 82,
-            stripExifByDefault = prefs[Keys.STRIP_EXIF_DEFAULT] ?: true,
-            autoCleanEnabled = prefs[Keys.AUTO_CLEAN_ENABLED] ?: false,
-            autoCleanIntervalDays = prefs[Keys.AUTO_CLEAN_INTERVAL_DAYS] ?: 7,
-            autoCleanApks = prefs[Keys.AUTO_CLEAN_APKS] ?: true,
-            autoCleanEmptyTemp = prefs[Keys.AUTO_CLEAN_EMPTY_TEMP] ?: true,
-            autoPurgeExpiredTrash = prefs[Keys.AUTO_PURGE_TRASH] ?: true
-        )
-    }
+    val configFlow: Flow<CleanScheduleConfig> = context.sweepDataStore.data.map(::readConfig)
 
     suspend fun getConfig(): CleanScheduleConfig = configFlow.first()
 
     suspend fun updateConfig(transform: (CleanScheduleConfig) -> CleanScheduleConfig) {
         context.sweepDataStore.edit { prefs ->
-            val current = CleanScheduleConfig(
-                dryRunMode = prefs[Keys.DRY_RUN_MODE] ?: false,
-                trashRetentionDays = prefs[Keys.TRASH_RETENTION_DAYS] ?: 7,
-                screenshotAgeDays = prefs[Keys.SCREENSHOT_AGE_DAYS] ?: 30,
-                downloadAgeDays = prefs[Keys.DOWNLOAD_AGE_DAYS] ?: 60,
-                jpegQuality = prefs[Keys.JPEG_QUALITY] ?: 82,
-                stripExifByDefault = prefs[Keys.STRIP_EXIF_DEFAULT] ?: true,
-                autoCleanEnabled = prefs[Keys.AUTO_CLEAN_ENABLED] ?: false,
-                autoCleanIntervalDays = prefs[Keys.AUTO_CLEAN_INTERVAL_DAYS] ?: 7,
-                autoCleanApks = prefs[Keys.AUTO_CLEAN_APKS] ?: true,
-                autoCleanEmptyTemp = prefs[Keys.AUTO_CLEAN_EMPTY_TEMP] ?: true,
-                autoPurgeExpiredTrash = prefs[Keys.AUTO_PURGE_TRASH] ?: true
-            )
-            val updated = transform(current)
+            val updated = transform(readConfig(prefs))
             prefs[Keys.DRY_RUN_MODE] = updated.dryRunMode
             prefs[Keys.TRASH_RETENTION_DAYS] = updated.trashRetentionDays
             prefs[Keys.SCREENSHOT_AGE_DAYS] = updated.screenshotAgeDays
@@ -75,6 +55,34 @@ class SweepCorePreferences(private val context: Context) {
             prefs[Keys.AUTO_CLEAN_APKS] = updated.autoCleanApks
             prefs[Keys.AUTO_CLEAN_EMPTY_TEMP] = updated.autoCleanEmptyTemp
             prefs[Keys.AUTO_PURGE_TRASH] = updated.autoPurgeExpiredTrash
+            prefs[Keys.THEME_MODE] = updated.themeMode.name
+            prefs[Keys.DYNAMIC_COLOR] = updated.dynamicColor
+            prefs[Keys.INCLUDE_PRERELEASES] = updated.includePreReleases
+            prefs[Keys.MOVE_TO_TRASH_DEFAULT] = updated.moveToTrashByDefault
+            prefs[Keys.AUTO_CHECK_UPDATES] = updated.autoCheckUpdatesOnLaunch
         }
+    }
+
+    private fun readConfig(prefs: Preferences): CleanScheduleConfig {
+        val themeName = prefs[Keys.THEME_MODE] ?: ThemeMode.SYSTEM.name
+        val themeMode = runCatching { ThemeMode.valueOf(themeName) }.getOrDefault(ThemeMode.SYSTEM)
+        return CleanScheduleConfig(
+            dryRunMode = prefs[Keys.DRY_RUN_MODE] ?: false,
+            trashRetentionDays = prefs[Keys.TRASH_RETENTION_DAYS] ?: 7,
+            screenshotAgeDays = prefs[Keys.SCREENSHOT_AGE_DAYS] ?: 30,
+            downloadAgeDays = prefs[Keys.DOWNLOAD_AGE_DAYS] ?: 60,
+            jpegQuality = prefs[Keys.JPEG_QUALITY] ?: 82,
+            stripExifByDefault = prefs[Keys.STRIP_EXIF_DEFAULT] ?: true,
+            autoCleanEnabled = prefs[Keys.AUTO_CLEAN_ENABLED] ?: false,
+            autoCleanIntervalDays = prefs[Keys.AUTO_CLEAN_INTERVAL_DAYS] ?: 7,
+            autoCleanApks = prefs[Keys.AUTO_CLEAN_APKS] ?: true,
+            autoCleanEmptyTemp = prefs[Keys.AUTO_CLEAN_EMPTY_TEMP] ?: true,
+            autoPurgeExpiredTrash = prefs[Keys.AUTO_PURGE_TRASH] ?: true,
+            themeMode = themeMode,
+            dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
+            includePreReleases = prefs[Keys.INCLUDE_PRERELEASES] ?: true,
+            moveToTrashByDefault = prefs[Keys.MOVE_TO_TRASH_DEFAULT] ?: true,
+            autoCheckUpdatesOnLaunch = prefs[Keys.AUTO_CHECK_UPDATES] ?: false
+        )
     }
 }

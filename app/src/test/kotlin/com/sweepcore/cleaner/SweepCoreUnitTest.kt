@@ -1,10 +1,13 @@
 package com.sweepcore.cleaner
 
 import com.sweepcore.cleaner.core.data.Formatters
+import com.sweepcore.cleaner.core.data.update.AppUpdateInstallerRepository
 import com.sweepcore.cleaner.core.model.DebloatRisk
+import com.sweepcore.cleaner.core.model.ThemeMode
 import com.sweepcore.cleaner.core.model.UadEntry
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -54,5 +57,19 @@ class SweepCoreUnitTest {
             listOf(DebloatRisk.RECOMMENDED, DebloatRisk.ADVANCED, DebloatRisk.EXPERT, DebloatRisk.UNSAFE),
             ordered
         )
+    }
+
+    @Test
+    fun updateVersionComparator_handlesDevAndStableTags() {
+        assertTrue(AppUpdateInstallerRepository.isRemoteTagNewer("v1.0.0-dev.2", "1.0.0-dev.1"))
+        assertTrue(AppUpdateInstallerRepository.isRemoteTagNewer("v1.0.0", "1.0.0-dev.2"))
+        assertTrue(AppUpdateInstallerRepository.isRemoteTagNewer("v1.1.0", "1.0.0"))
+        assertFalse(AppUpdateInstallerRepository.isRemoteTagNewer("v1.0.0-dev.1", "1.0.0-dev.2"))
+        assertFalse(AppUpdateInstallerRepository.isRemoteTagNewer("v1.0.0-dev.2", "1.0.0-dev.2"))
+    }
+
+    @Test
+    fun themeMode_exposesAllOptions() {
+        assertEquals(listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK), ThemeMode.entries)
     }
 }
