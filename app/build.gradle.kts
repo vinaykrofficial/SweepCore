@@ -11,8 +11,8 @@ android {
     applicationId = "com.sweepcore.cleaner"
     minSdk = 26
     targetSdk = 36
-    versionCode = 9
-    versionName = "1.0.0-dev.9"
+    versionCode = 10
+    versionName = "1.0.0-dev.10"
   }
 
   buildTypes {

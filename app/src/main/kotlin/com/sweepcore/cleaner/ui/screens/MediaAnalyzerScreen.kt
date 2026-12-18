@@ -28,10 +28,8 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,7 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,15 +50,16 @@ import com.sweepcore.cleaner.ui.components.ActionButtonVariant
 import com.sweepcore.cleaner.ui.components.FileActionBottomSheet
 import com.sweepcore.cleaner.ui.components.FileSheetTarget
 import com.sweepcore.cleaner.ui.components.FileThumbnailBox
+import com.sweepcore.cleaner.ui.components.FloatingGlassTabBar
+import com.sweepcore.cleaner.ui.components.FloatingTabItem
 import com.sweepcore.cleaner.ui.components.ProgressActionButton
 import com.sweepcore.cleaner.ui.components.SectionHeaderTitle
 import com.sweepcore.cleaner.ui.components.StorageTreemap
 import com.sweepcore.cleaner.ui.components.SweepBentoCard
 import com.sweepcore.cleaner.ui.components.SweepIcons
+import com.sweepcore.cleaner.ui.components.floatingListPadding
 import com.sweepcore.cleaner.ui.theme.pressScale
 import kotlin.math.roundToInt
-
-private data class MediaTabMeta(val label: String, val icon: ImageVector)
 
 @Composable
 fun MediaAnalyzerScreen(
@@ -70,23 +68,18 @@ fun MediaAnalyzerScreen(
 ) {
     var activeTab by remember { mutableIntStateOf(0) }
     val tabs = listOf(
-        MediaTabMeta("Duplicates", SweepIcons.NavMedia),
-        MediaTabMeta("Compressor", Icons.Rounded.Compress),
-        MediaTabMeta("Visual Map", SweepIcons.TreemapGrid)
+        FloatingTabItem("Duplicates", SweepIcons.NavMedia),
+        FloatingTabItem("Compressor", Icons.Rounded.Compress),
+        FloatingTabItem("Visual Map", SweepIcons.TreemapGrid)
     )
     var sheetTarget by remember { mutableStateOf<FileSheetTarget?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        PrimaryTabRow(selectedTabIndex = activeTab) {
-            tabs.forEachIndexed { idx, tab ->
-                Tab(
-                    selected = activeTab == idx,
-                    onClick = { activeTab = idx },
-                    icon = { Icon(tab.icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    text = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                )
-            }
-        }
+        FloatingGlassTabBar(
+            tabs = tabs,
+            selectedIndex = activeTab,
+            onSelect = { activeTab = it }
+        )
 
         when (activeTab) {
             0 -> MediaDuplicatesTab(state = state, vm = vm, onOpenFileSheet = { sheetTarget = it })
@@ -122,7 +115,7 @@ private fun MediaDuplicatesTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = floatingListPadding(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -236,7 +229,7 @@ private fun MediaCompressorTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = floatingListPadding(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -375,7 +368,7 @@ private fun VisualStorageMapTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = floatingListPadding(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {

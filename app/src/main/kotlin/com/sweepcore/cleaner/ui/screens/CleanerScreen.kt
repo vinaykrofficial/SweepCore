@@ -31,8 +31,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,7 +40,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,14 +51,15 @@ import com.sweepcore.cleaner.ui.components.ActionButtonVariant
 import com.sweepcore.cleaner.ui.components.FileActionBottomSheet
 import com.sweepcore.cleaner.ui.components.FileSheetTarget
 import com.sweepcore.cleaner.ui.components.FileThumbnailBox
+import com.sweepcore.cleaner.ui.components.FloatingGlassTabBar
+import com.sweepcore.cleaner.ui.components.FloatingTabItem
 import com.sweepcore.cleaner.ui.components.ProgressActionButton
 import com.sweepcore.cleaner.ui.components.SectionHeaderTitle
 import com.sweepcore.cleaner.ui.components.SweepBentoCard
 import com.sweepcore.cleaner.ui.components.SweepIcons
+import com.sweepcore.cleaner.ui.components.floatingListPadding
 import com.sweepcore.cleaner.ui.theme.MonoDetailStyle
 import com.sweepcore.cleaner.ui.theme.pressScale
-
-private data class CleanerTabMeta(val label: String, val icon: ImageVector)
 
 @Composable
 fun CleanerScreen(
@@ -70,23 +68,18 @@ fun CleanerScreen(
 ) {
     var activeTab by remember { mutableIntStateOf(0) }
     val tabs = listOf(
-        CleanerTabMeta("Junk & Corpses", SweepIcons.NavCleaner),
-        CleanerTabMeta("Trash (${state.trashEntries.size})", Icons.Rounded.RestoreFromTrash),
-        CleanerTabMeta("Whitelist (${state.whitelistRules.size})", Icons.Rounded.VerifiedUser)
+        FloatingTabItem("Junk & Corpses", SweepIcons.NavCleaner),
+        FloatingTabItem("Trash (${state.trashEntries.size})", Icons.Rounded.RestoreFromTrash),
+        FloatingTabItem("Whitelist (${state.whitelistRules.size})", Icons.Rounded.VerifiedUser)
     )
     var sheetTarget by remember { mutableStateOf<FileSheetTarget?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        PrimaryTabRow(selectedTabIndex = activeTab) {
-            tabs.forEachIndexed { idx, tab ->
-                Tab(
-                    selected = activeTab == idx,
-                    onClick = { activeTab = idx },
-                    icon = { Icon(tab.icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    text = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                )
-            }
-        }
+        FloatingGlassTabBar(
+            tabs = tabs,
+            selectedIndex = activeTab,
+            onSelect = { activeTab = it }
+        )
 
         when (activeTab) {
             0 -> JunkScannerTab(state = state, vm = vm, onOpenFileSheet = { sheetTarget = it })
@@ -178,7 +171,7 @@ private fun JunkScannerTab(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = floatingListPadding(),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (filtered.isEmpty()) {
@@ -269,7 +262,7 @@ private fun TrashBinTab(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = floatingListPadding(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
@@ -366,7 +359,7 @@ private fun WhitelistTab(state: SweepUiState, vm: SweepCoreViewModel) {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = floatingListPadding(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {

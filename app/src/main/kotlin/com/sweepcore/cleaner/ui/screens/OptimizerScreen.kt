@@ -49,11 +49,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -83,10 +81,13 @@ import com.sweepcore.cleaner.core.model.ShizukuState
 import com.sweepcore.cleaner.ui.SweepCoreViewModel
 import com.sweepcore.cleaner.ui.SweepUiState
 import com.sweepcore.cleaner.ui.components.ActionButtonVariant
+import com.sweepcore.cleaner.ui.components.FloatingGlassTabBar
+import com.sweepcore.cleaner.ui.components.FloatingTabItem
 import com.sweepcore.cleaner.ui.components.ProgressActionButton
 import com.sweepcore.cleaner.ui.components.SectionHeaderTitle
 import com.sweepcore.cleaner.ui.components.SweepBentoCard
 import com.sweepcore.cleaner.ui.components.SweepIcons
+import com.sweepcore.cleaner.ui.components.floatingListPadding
 import com.sweepcore.cleaner.ui.theme.StatusDanger
 import com.sweepcore.cleaner.ui.theme.StatusHealthy
 import com.sweepcore.cleaner.ui.theme.StatusInfo
@@ -141,32 +142,18 @@ fun OptimizerScreen(
             }
         }
 
-        PrimaryTabRow(selectedTabIndex = selectedTab) {
-            Tab(
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                icon = { Icon(Icons.Rounded.BatteryChargingFull, null, modifier = Modifier.size(18.dp)) },
-                text = { Text("Telemetry", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            )
-            Tab(
-                selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                icon = { Icon(Icons.Rounded.Security, null, modifier = Modifier.size(18.dp)) },
-                text = { Text("Security", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            )
-            Tab(
-                selected = selectedTab == 2,
-                onClick = { selectedTab = 2 },
-                icon = { Icon(Icons.Rounded.Bolt, null, modifier = Modifier.size(18.dp)) },
-                text = { Text("Startup", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            )
-            Tab(
-                selected = selectedTab == 3,
-                onClick = { selectedTab = 3 },
-                icon = { Icon(Icons.Rounded.Build, null, modifier = Modifier.size(18.dp)) },
-                text = { Text("Tools", maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            )
-        }
+        FloatingGlassTabBar(
+            tabs = remember {
+                listOf(
+                    FloatingTabItem("Telemetry", Icons.Rounded.BatteryChargingFull),
+                    FloatingTabItem("Security", Icons.Rounded.Security),
+                    FloatingTabItem("Startup", Icons.Rounded.Bolt),
+                    FloatingTabItem("Tools", Icons.Rounded.Build)
+                )
+            },
+            selectedIndex = selectedTab,
+            onSelect = { selectedTab = it }
+        )
 
         when (selectedTab) {
             0 -> TelemetryTabContent(state = state, vm = vm)
@@ -200,7 +187,7 @@ private fun TelemetryTabContent(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = floatingListPadding(),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -467,7 +454,7 @@ private fun SecurityAndPaymentTabContent(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = floatingListPadding(),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -662,7 +649,7 @@ private fun AutoLaunchTabContent(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = floatingListPadding(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -752,7 +739,7 @@ private fun DiagnosticsToolsTabContent(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = floatingListPadding(),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {

@@ -26,9 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,7 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,14 +46,15 @@ import com.sweepcore.cleaner.core.model.ShizukuState
 import com.sweepcore.cleaner.ui.SweepCoreViewModel
 import com.sweepcore.cleaner.ui.SweepUiState
 import com.sweepcore.cleaner.ui.components.ActionButtonVariant
+import com.sweepcore.cleaner.ui.components.FloatingGlassTabBar
+import com.sweepcore.cleaner.ui.components.FloatingTabItem
 import com.sweepcore.cleaner.ui.components.ProgressActionButton
 import com.sweepcore.cleaner.ui.components.RiskBadge
 import com.sweepcore.cleaner.ui.components.SectionHeaderTitle
 import com.sweepcore.cleaner.ui.components.SweepBentoCard
 import com.sweepcore.cleaner.ui.components.SweepIcons
+import com.sweepcore.cleaner.ui.components.floatingListPadding
 import com.sweepcore.cleaner.ui.theme.pressScale
-
-private data class AppsTabMeta(val label: String, val icon: ImageVector)
 
 @Composable
 fun AppsScreen(
@@ -65,9 +63,9 @@ fun AppsScreen(
 ) {
     var activeTab by remember { mutableIntStateOf(0) }
     val tabs = listOf(
-        AppsTabMeta("App Control", SweepIcons.NavApps),
-        AppsTabMeta("Debloater", SweepIcons.ShizukuBolt),
-        AppsTabMeta("Restore (${state.debloatLogs.size})", Icons.Rounded.Restore)
+        FloatingTabItem("App Control", SweepIcons.NavApps),
+        FloatingTabItem("Debloater", SweepIcons.ShizukuBolt),
+        FloatingTabItem("Restore (${state.debloatLogs.size})", Icons.Rounded.Restore)
     )
 
     LaunchedEffect(Unit) {
@@ -77,16 +75,11 @@ fun AppsScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        PrimaryTabRow(selectedTabIndex = activeTab) {
-            tabs.forEachIndexed { idx, tab ->
-                Tab(
-                    selected = activeTab == idx,
-                    onClick = { activeTab = idx },
-                    icon = { Icon(tab.icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    text = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                )
-            }
-        }
+        FloatingGlassTabBar(
+            tabs = tabs,
+            selectedIndex = activeTab,
+            onSelect = { activeTab = it }
+        )
 
         when (activeTab) {
             0 -> AppControlTab(state = state, vm = vm)
@@ -188,7 +181,7 @@ private fun AppControlTab(state: SweepUiState, vm: SweepCoreViewModel) {
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = floatingListPadding(),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(state.installedApps, key = { it.packageName }, contentType = { "app_item" }) { app ->
@@ -295,7 +288,7 @@ private fun DebloaterTab(state: SweepUiState, vm: SweepCoreViewModel) {
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = floatingListPadding(),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             items(filtered.take(120), key = { it.packageName }, contentType = { "debloat_item" }) { item ->
@@ -354,7 +347,7 @@ private fun DebloaterTab(state: SweepUiState, vm: SweepCoreViewModel) {
 private fun RestoreRemovedTab(state: SweepUiState, vm: SweepCoreViewModel) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = floatingListPadding(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         if (state.debloatLogs.isEmpty()) {

@@ -72,6 +72,7 @@ import com.sweepcore.cleaner.ui.SweepUiState
 import com.sweepcore.cleaner.ui.components.ActionButtonVariant
 import com.sweepcore.cleaner.ui.components.PhoneHealthBadge
 import com.sweepcore.cleaner.ui.components.ProgressActionButton
+import com.sweepcore.cleaner.ui.components.floatingListPadding
 import com.sweepcore.cleaner.ui.components.SectionHeaderTitle
 import com.sweepcore.cleaner.ui.components.ShizukuStatusPill
 import com.sweepcore.cleaner.ui.components.StorageDonutChart
@@ -98,7 +99,7 @@ fun DashboardScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = floatingListPadding(),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
