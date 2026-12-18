@@ -1,0 +1,79 @@
+name: Archive Old Releases
+
+on:
+  release:
+    types: [published, released]
+  schedule:
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+    inputs:
+      keep_stable:
+        description: 'Newest stable releases to keep unarchived'
+        required: true
+        default: '2'
+        type: string
+      keep_dev:
+        description: 'Newest dev pre-releases to keep unarchived'
+        required: true
+        default: '2'
+        type: string
+      delete_old_dev:
+        description: 'Delete dev pre-releases older than keep_dev (false = mark [Archived] and preserve download counts)'
+        required: true
+        default: false
+        type: boolean
+      dry_run:
+        description: 'Preview changes without mutating releases or repository'
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  archive-releases:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Archive older GitHub releases & local APK binaries
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          KEEP_STABLE="${{ inputs.keep_stable || '2' }}"
+          KEEP_DEV="${{ inputs.keep_dev || '2' }}"
+          EXTRA_FLAGS=""
+          if [ "${{ inputs.delete_old_dev }}" = "true" ]; then
+            EXTRA_FLAGS="$EXTRA_FLAGS --delete-old-dev"
+          fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            EXTRA_FLAGS="$EXTRA_FLAGS --dry-run"
+          fi
+          python scripts/archive_releases.py \
+            --archive-local \
+            --archive-github \
+            --keep-stable "$KEEP_STABLE" \
+            --keep-dev "$KEEP_DEV" \
+            $EXTRA_FLAGS
+
+      - name: Commit local APK archival changes (if any)
+        if: ${{ inputs.dry_run != true && github.event_name != 'release' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f releases/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(releases): archive older APKs automatically [skip ci]"
+            git push
+          else
+            echo "No local release archival changes to commit."
+          fi
