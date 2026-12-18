@@ -289,4 +289,41 @@ object SweepIcons {
             }
         }.build()
     }
+
+    /**
+     * Custom scalable smartphone vector chassis (3:4 proportion) for Phone Health percentage display.
+     */
+    val PhoneHealthOutline: ImageVector by lazy {
+        ImageVector.Builder("PhoneHealthOutline", 24.dp, 32.dp, 24f, 32f).apply {
+            // Outer sleek smartphone frame with rounded corners
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.9f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(6.5f, 2f)
+                lineTo(17.5f, 2f)
+                arcTo(3f, 3f, 0f, false, true, 20.5f, 5f)
+                lineTo(20.5f, 27f)
+                arcTo(3f, 3f, 0f, false, true, 17.5f, 30f)
+                lineTo(6.5f, 30f)
+                arcTo(3f, 3f, 0f, false, true, 3.5f, 27f)
+                lineTo(3.5f, 5f)
+                arcTo(3f, 3f, 0f, false, true, 6.5f, 2f)
+                close()
+            }
+            // Top camera / speaker island pill & bottom gesture pill
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.5f,
+                strokeLineCap = StrokeCap.Round
+            ) {
+                moveTo(9.5f, 4.9f)
+                lineTo(14.5f, 4.9f)
+                moveTo(9.2f, 27.1f)
+                lineTo(14.8f, 27.1f)
+            }
+        }.build()
+    }
 }

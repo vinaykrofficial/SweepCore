@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -37,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -555,5 +557,63 @@ private fun TreemapTile(
                 maxLines = 1
             )
         }
+    }
+}
+
+/**
+ * Custom smartphone vector indicator with animated health level fill and percentage readout.
+ */
+@Composable
+fun PhoneHealthBadge(
+    score: Int,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val fraction by animateFloatAsState(
+        targetValue = (score / 100f).coerceIn(0.08f, 1f),
+        animationSpec = tween(durationMillis = SweepMotion.DURATION_UI_FAST_MS, easing = SweepMotion.EaseOutStrong),
+        label = "phoneHealthLevel"
+    )
+    Box(
+        modifier = modifier.size(width = 58.dp, height = 78.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val insetX = size.width * 0.19f
+            val insetTop = size.height * 0.10f
+            val insetBottom = size.height * 0.10f
+            val innerWidth = size.width - insetX * 2f
+            val innerHeight = size.height - insetTop - insetBottom
+            val radius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+
+            drawRoundRect(
+                color = accentColor.copy(alpha = 0.08f),
+                topLeft = Offset(insetX, insetTop),
+                size = Size(innerWidth, innerHeight),
+                cornerRadius = radius
+            )
+
+            val fillHeight = innerHeight * fraction
+            drawRoundRect(
+                color = accentColor.copy(alpha = 0.22f),
+                topLeft = Offset(insetX, insetTop + (innerHeight - fillHeight)),
+                size = Size(innerWidth, fillHeight),
+                cornerRadius = radius
+            )
+        }
+        Icon(
+            imageVector = SweepIcons.PhoneHealthOutline,
+            contentDescription = "Phone health $score%",
+            tint = accentColor,
+            modifier = Modifier.fillMaxSize()
+        )
+        Text(
+            text = "$score%",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.ExtraBold,
+            color = accentColor,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }

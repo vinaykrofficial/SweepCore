@@ -377,6 +377,21 @@ data class DeviceHealthScore(
     val summary: String
 )
 
+enum class HealthCategory(val title: String) {
+    STORAGE("Storage Health"),
+    SECURITY("Security Shield"),
+    STARTUP("Auto-Launch & Startup"),
+    PAYMENT("Payment Environment")
+}
+
+@Immutable
+data class OptimizeStepItem(
+    val label: String,
+    val detail: String = "",
+    val isDone: Boolean = false,
+    val isActive: Boolean = false
+)
+
 data class ScanHistoryEntry(
     val id: Long,
     val timestampMs: Long,

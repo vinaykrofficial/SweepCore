@@ -1,6 +1,13 @@
 package com.sweepcore.cleaner.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,22 +18,31 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoDelete
 import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,7 +50,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,11 +63,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sweepcore.cleaner.core.data.Formatters
+import com.sweepcore.cleaner.core.model.HealthCategory
 import com.sweepcore.cleaner.core.model.JunkCategory
+import com.sweepcore.cleaner.core.model.SecurityRiskLevel
 import com.sweepcore.cleaner.core.model.ShizukuState
 import com.sweepcore.cleaner.ui.SweepCoreViewModel
 import com.sweepcore.cleaner.ui.SweepUiState
 import com.sweepcore.cleaner.ui.components.ActionButtonVariant
+import com.sweepcore.cleaner.ui.components.PhoneHealthBadge
 import com.sweepcore.cleaner.ui.components.ProgressActionButton
 import com.sweepcore.cleaner.ui.components.SectionHeaderTitle
 import com.sweepcore.cleaner.ui.components.ShizukuStatusPill
@@ -70,6 +94,7 @@ fun DashboardScreen(
 ) {
     val overview = state.storageOverview
     val totalJunkBytes = state.junkItems.filter { it.selected }.sumOf { it.sizeBytes }
+    var inspectCategory by remember { mutableStateOf<HealthCategory?>(null) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -191,22 +216,10 @@ fun DashboardScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Surface(
-                            color = scoreColor.copy(alpha = 0.14f),
-                            shape = CircleShape,
-                            modifier = Modifier.size(58.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = "$scoreVal",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = scoreColor,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
+                        PhoneHealthBadge(
+                            score = scoreVal,
+                            accentColor = scoreColor
+                        )
                         Column(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -251,10 +264,30 @@ fun DashboardScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            ScorePillChip("Storage", score.storageScore, Modifier.weight(1f))
-                            ScorePillChip("Security", score.securityScore, Modifier.weight(1f))
-                            ScorePillChip("Startup", score.startupScore, Modifier.weight(1f))
-                            ScorePillChip("Payment", score.paymentScore, Modifier.weight(1f))
+                            ScorePillChip(
+                                label = "Storage",
+                                value = score.storageScore,
+                                onClick = { inspectCategory = HealthCategory.STORAGE },
+                                modifier = Modifier.weight(1f)
+                            )
+                            ScorePillChip(
+                                label = "Security",
+                                value = score.securityScore,
+                                onClick = { inspectCategory = HealthCategory.SECURITY },
+                                modifier = Modifier.weight(1f)
+                            )
+                            ScorePillChip(
+                                label = "Startup",
+                                value = score.startupScore,
+                                onClick = { inspectCategory = HealthCategory.STARTUP },
+                                modifier = Modifier.weight(1f)
+                            )
+                            ScorePillChip(
+                                label = "Payment",
+                                value = score.paymentScore,
+                                onClick = { inspectCategory = HealthCategory.PAYMENT },
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
                     ProgressActionButton(
@@ -266,6 +299,17 @@ fun DashboardScreen(
                         modifier = Modifier.fillMaxWidth(),
                         onClick = vm::runOneTapOptimize
                     )
+                    AnimatedVisibility(
+                        visible = state.isOptimizeBannerVisible && state.optimizeSteps.isNotEmpty(),
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        OptimizeProgressWidget(
+                            steps = state.optimizeSteps,
+                            isDone = state.optimizeBannerDone,
+                            finalScore = scoreVal
+                        )
+                    }
                 }
             }
         }
@@ -457,16 +501,35 @@ fun DashboardScreen(
             }
         }
     }
+
+    inspectCategory?.let { category ->
+        HealthScoreBreakdownDialog(
+            category = category,
+            state = state,
+            vm = vm,
+            onOpenCleanerCategory = { junkCat ->
+                inspectCategory = null
+                onOpenCleanerCategory(junkCat)
+            },
+            onDismiss = { inspectCategory = null }
+        )
+    }
 }
 
 @Composable
-private fun ScorePillChip(label: String, value: Int, modifier: Modifier = Modifier) {
+private fun ScorePillChip(
+    label: String,
+    value: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val color = when {
         value >= 88 -> StatusHealthy
         value >= 70 -> StatusInfo
         else -> StatusDanger
     }
     Surface(
+        onClick = onClick,
         color = color.copy(alpha = 0.12f),
         shape = RoundedCornerShape(10.dp),
         modifier = modifier
@@ -492,6 +555,436 @@ private fun ScorePillChip(label: String, value: Int, modifier: Modifier = Modifi
                 maxLines = 1,
                 softWrap = false
             )
+        }
+    }
+}
+
+@Composable
+private fun OptimizeProgressWidget(
+    steps: List<com.sweepcore.cleaner.core.model.OptimizeStepItem>,
+    isDone: Boolean,
+    finalScore: Int
+) {
+    val borderColor = if (isDone) StatusHealthy else MaterialTheme.colorScheme.primary
+    Surface(
+        color = borderColor.copy(alpha = 0.08f),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, borderColor.copy(alpha = 0.28f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (isDone) {
+                        Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = StatusHealthy,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = "Done",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = StatusHealthy
+                        )
+                    } else {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Text(
+                            text = "Optimizing device...",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                Text(
+                    text = if (isDone) "Score $finalScore%" else "Running",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            steps.forEach { step ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    when {
+                        step.isDone -> Icon(
+                            imageVector = Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = StatusHealthy,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        step.isActive -> CircularProgressIndicator(
+                            modifier = Modifier.size(13.dp),
+                            strokeWidth = 1.8.dp
+                        )
+                        else -> Box(
+                            modifier = Modifier
+                                .padding(3.dp)
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f))
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = step.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (step.isActive) FontWeight.Bold else FontWeight.Medium
+                        )
+                        if (step.detail.isNotBlank()) {
+                            Text(
+                                text = step.detail,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HealthScoreBreakdownDialog(
+    category: HealthCategory,
+    state: SweepUiState,
+    vm: SweepCoreViewModel,
+    onOpenCleanerCategory: (JunkCategory) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val score = state.healthScore
+    val catScore = when (category) {
+        HealthCategory.STORAGE -> score?.storageScore ?: 100
+        HealthCategory.SECURITY -> score?.securityScore ?: 100
+        HealthCategory.STARTUP -> score?.startupScore ?: 100
+        HealthCategory.PAYMENT -> score?.paymentScore ?: 100
+    }
+    val scoreColor = when {
+        catScore >= 88 -> StatusHealthy
+        catScore >= 70 -> StatusInfo
+        else -> StatusDanger
+    }
+    val catIcon = when (category) {
+        HealthCategory.STORAGE -> Icons.Rounded.Storage
+        HealthCategory.SECURITY -> Icons.Rounded.Security
+        HealthCategory.STARTUP -> Icons.Rounded.Bolt
+        HealthCategory.PAYMENT -> Icons.Rounded.VerifiedUser
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(catIcon, contentDescription = null, tint = scoreColor)
+                    Text(
+                        text = category.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Surface(
+                    color = scoreColor.copy(alpha = 0.15f),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = "$catScore / 100",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = scoreColor,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                when (category) {
+                    HealthCategory.STORAGE -> {
+                        val usedPct = ((state.storageHealth?.usedFraction ?: 0.5f) * 100).toInt()
+                        val freeText = Formatters.formatBytes(state.storageHealth?.availableBytes ?: 0L)
+                        BreakdownSectionCard(
+                            heading = "Why score is $catScore/100",
+                            lines = listOf(
+                                "Storage used: $usedPct% ($freeText free). Threshold penalties apply above 75% (-5), 85% (-12), and 92% (-20).",
+                                "Detected junk: ${state.junkItems.size} item(s) (-1 pt per 2 items, max -10)."
+                            )
+                        )
+                        BreakdownSectionCard(
+                            heading = "Changes required to reach 100",
+                            lines = buildList {
+                                if (state.junkItems.isNotEmpty()) {
+                                    add("Clean the ${state.junkItems.size} detected junk item(s) using Cleaner or Optimize.")
+                                }
+                                if (usedPct > 75) {
+                                    add("Free enough apps/media to bring storage usage under 75%.")
+                                }
+                                if (isEmpty()) {
+                                    add("Storage capacity and clutter are already optimal (100/100).")
+                                }
+                            }
+                        )
+                        if (state.junkItems.isNotEmpty()) {
+                            val grouped = state.junkItems.groupBy { it.category }
+                            grouped.forEach { (junkCat, items) ->
+                                val bytes = items.sumOf { it.sizeBytes }
+                                Surface(
+                                    onClick = { onOpenCleanerCategory(junkCat) },
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(junkCat.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                                            Text("${items.size} item(s) • ${Formatters.formatBytes(bytes)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        Text("Open", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        } else {
+                            OutlinedButton(onClick = vm::scanStorageAndJunk, modifier = Modifier.fillMaxWidth()) {
+                                Text("Scan Storage Now")
+                            }
+                        }
+                    }
+
+                    HealthCategory.SECURITY -> {
+                        val highItems = state.securityItems.filter { it.riskLevel == SecurityRiskLevel.HIGH }
+                        val medItems = state.securityItems.filter { it.riskLevel == SecurityRiskLevel.MEDIUM }
+                        val lowItems = state.securityItems.filter { it.riskLevel == SecurityRiskLevel.LOW }
+                        BreakdownSectionCard(
+                            heading = "Why score is $catScore/100",
+                            lines = listOf(
+                                "High Risk apps: ${highItems.size} (-18 pts each).",
+                                "Medium Risk apps: ${medItems.size} (-7 pts each).",
+                                "Advisory (sideloaded/low SDK only): ${lowItems.size} (0 pt deduction)."
+                            )
+                        )
+                        BreakdownSectionCard(
+                            heading = "Changes required to reach 100",
+                            lines = buildList {
+                                if (highItems.isNotEmpty()) {
+                                    add("Uninstall or restrict the ${highItems.size} High Risk app(s) combining sensitive permissions (SMS/Call Log/Background Mic/Installer).")
+                                }
+                                if (medItems.isNotEmpty()) {
+                                    add("Replace sideloaded or debuggable Medium Risk apps with signed Google Play / trusted store releases, or revoke overlay/install privileges.")
+                                }
+                                if (state.securityItems.isEmpty()) {
+                                    add("Run a Security Scan (or tap Optimize) to inspect installed packages.")
+                                } else if (highItems.isEmpty() && medItems.isEmpty()) {
+                                    add("No High or Medium app risks detected (100/100).")
+                                }
+                            }
+                        )
+                        val actionable = (highItems + medItems).take(30)
+                        if (actionable.isNotEmpty()) {
+                            Text(
+                                text = "Flagged Apps (tap to inspect permissions)",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            actionable.forEach { item ->
+                                val c = if (item.riskLevel == SecurityRiskLevel.HIGH) StatusDanger else StatusWarning
+                                Surface(
+                                    onClick = { vm.openAppSettings(item.packageName) },
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(item.appLabel, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                                            Text(item.riskLevel.label, style = MaterialTheme.typography.labelSmall, color = c, fontWeight = FontWeight.Bold)
+                                        }
+                                        Text(
+                                            text = item.reasons.joinToString(" • "),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            OutlinedButton(onClick = vm::runSecurityAndPaymentScan, modifier = Modifier.fillMaxWidth()) {
+                                Text("Scan App Security")
+                            }
+                        }
+                    }
+
+                    HealthCategory.STARTUP -> {
+                        val unrestricted = state.autoLaunchApps.filter { !it.isBackgroundRestricted }
+                        BreakdownSectionCard(
+                            heading = "Why score is $catScore/100",
+                            lines = listOf(
+                                "${unrestricted.size} third-party app(s) are allowed to auto-launch at boot or run unrestricted in background (-2 pts each, capped at -35).",
+                                "${state.autoLaunchApps.size - unrestricted.size} startup app(s) already restricted."
+                            )
+                        )
+                        BreakdownSectionCard(
+                            heading = "Changes required to reach 100",
+                            lines = buildList {
+                                if (unrestricted.isNotEmpty()) {
+                                    add("Restrict non-essential boot receivers below (1-tap with Shizuku, or via Android App Info -> Battery -> Restricted).")
+                                } else if (state.autoLaunchApps.isEmpty()) {
+                                    add("Scan startup apps or tap Optimize to check boot receivers.")
+                                } else {
+                                    add("All unnecessary auto-launch receivers are restricted (100/100).")
+                                }
+                            }
+                        )
+                        if (unrestricted.isNotEmpty()) {
+                            Text(
+                                text = "Unrestricted Auto-Launch Apps (${unrestricted.size})",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            unrestricted.take(30).forEach { appInfo ->
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(appInfo.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text("${appInfo.receiverCount} boot receiver(s)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        TextButton(onClick = { vm.toggleAutoLaunchRestrict(appInfo) }) {
+                                            Text(if (state.shizukuState == ShizukuState.READY) "Restrict" else "App Info")
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            OutlinedButton(onClick = vm::scanAutoLaunch, modifier = Modifier.fillMaxWidth()) {
+                                Text("Scan Startup Apps")
+                            }
+                        }
+                    }
+
+                    HealthCategory.PAYMENT -> {
+                        val report = state.paymentReport
+                        BreakdownSectionCard(
+                            heading = "Why score is $catScore/100",
+                            lines = if (report == null) {
+                                listOf("Tap Optimize or Check Environment to inspect overlays, Accessibility, ADB & network safety.")
+                            } else {
+                                listOf(
+                                    "Screen Overlay apps: ${report.overlayApps.size} (-6 pts each).",
+                                    "Accessibility services enabled: ${report.accessibilityServices.size} (-8 pts each).",
+                                    "USB Debugging (ADB): ${if (report.adbEnabled) "Enabled (-10 pts)" else "Disabled (0 pts)"}.",
+                                    "Connection: ${report.wifiSummary} • VPN: ${if (report.vpnActive) "Active" else "Off"}."
+                                )
+                            }
+                        )
+                        BreakdownSectionCard(
+                            heading = "Changes required to reach 100",
+                            lines = buildList {
+                                if (report == null) {
+                                    add("Run a payment environment check.")
+                                } else {
+                                    if (report.adbEnabled) add("Disable USB Debugging in Developer Options during financial sessions.")
+                                    if (report.overlayApps.isNotEmpty()) add("Disable 'Display over other apps' for: ${report.overlayApps.take(5).joinToString(", ")}.")
+                                    if (report.accessibilityServices.isNotEmpty()) add("Turn off third-party Accessibility services: ${report.accessibilityServices.take(5).joinToString(", ")}.")
+                                    if (report.adbEnabled.not() && report.overlayApps.isEmpty() && report.accessibilityServices.isEmpty()) {
+                                        add("Payment environment has no overlay, Accessibility, or ADB risks (100/100).")
+                                    }
+                                }
+                            }
+                        )
+                        OutlinedButton(onClick = vm::runSecurityAndPaymentScan, modifier = Modifier.fillMaxWidth()) {
+                            Text("Re-check Payment Environment")
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close")
+            }
+        }
+    )
+}
+
+@Composable
+private fun BreakdownSectionCard(
+    heading: String,
+    lines: List<String>
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f),
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = heading,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold
+            )
+            lines.forEach { line ->
+                Text(
+                    text = "• $line",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

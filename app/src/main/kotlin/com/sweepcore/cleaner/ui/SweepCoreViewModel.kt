@@ -27,6 +27,7 @@ import com.sweepcore.cleaner.core.model.JunkItem
 import com.sweepcore.cleaner.core.model.LocalApkInfo
 import com.sweepcore.cleaner.core.model.MediaCandidate
 import com.sweepcore.cleaner.core.model.NetworkDiagnosticsSnapshot
+import com.sweepcore.cleaner.core.model.OptimizeStepItem
 import com.sweepcore.cleaner.core.model.PaymentEnvironmentReport
 import com.sweepcore.cleaner.core.model.PermissionAuditEntry
 import com.sweepcore.cleaner.core.model.ScanHistoryEntry
@@ -108,6 +109,9 @@ data class SweepUiState(
     val healthScore: DeviceHealthScore? = null,
     val isOptimizingAll: Boolean = false,
     val optimizeProgress: Float? = null,
+    val optimizeSteps: List<OptimizeStepItem> = emptyList(),
+    val isOptimizeBannerVisible: Boolean = false,
+    val optimizeBannerDone: Boolean = false,
     val isScanningSecurity: Boolean = false,
     val securityScanProgress: Float? = null,
     val securityItems: List<SecurityScanItem> = emptyList(),
@@ -133,6 +137,7 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
     private var storageTreeJob: Job? = null
+    private var optimizeBannerHideJob: Job? = null
 
     private fun launchProgressTicker(onTick: (Float) -> Unit): Job = viewModelScope.launch {
         var p = 0.08f
@@ -880,8 +885,24 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun runOneTapOptimize() {
+        optimizeBannerHideJob?.cancel()
         viewModelScope.launch {
-            _uiState.update { it.copy(isOptimizingAll = true, optimizeProgress = 0.08f) }
+            val initialSteps = listOf(
+                OptimizeStepItem("Storage & temp junk", "Scanning safe artifacts...", isActive = true),
+                OptimizeStepItem("App security audit", "Queued"),
+                OptimizeStepItem("Payment guard", "Queued"),
+                OptimizeStepItem("Auto-launch & boot", "Queued"),
+                OptimizeStepItem("Health calibration", "Queued")
+            )
+            _uiState.update {
+                it.copy(
+                    isOptimizingAll = true,
+                    optimizeProgress = 0.08f,
+                    optimizeSteps = initialSteps,
+                    isOptimizeBannerVisible = true,
+                    optimizeBannerDone = false
+                )
+            }
             val ticker = launchProgressTicker { p -> _uiState.update { it.copy(optimizeProgress = p) } }
             try {
                 val cfg = _uiState.value.config
@@ -913,20 +934,75 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
                     scannedJunk
                 }
                 val overview = container.storageScanner.getStorageOverview(remainingJunk)
-                _uiState.update { it.copy(optimizeProgress = 0.62f) }
+                val step0Detail = when {
+                    cleanResult != null && cleanResult.itemsAffected > 0 ->
+                        "Done • Cleared ${cleanResult.itemsAffected} temp item(s) (${Formatters.formatBytes(cleanResult.bytesReclaimed)})"
+                    remainingJunk.isNotEmpty() -> "Done • ${remainingJunk.size} reviewable item(s)"
+                    else -> "Done • Storage checked"
+                }
+                _uiState.update { state ->
+                    state.copy(
+                        optimizeProgress = 0.50f,
+                        optimizeSteps = state.optimizeSteps.mapIndexed { idx, s ->
+                            when (idx) {
+                                0 -> s.copy(detail = step0Detail, isDone = true, isActive = false)
+                                1 -> s.copy(detail = "Checking installed packages...", isActive = true)
+                                else -> s
+                            }
+                        }
+                    )
+                }
 
                 val securityItems = container.securityGuard.runSecurityScan()
+                val flaggedCount = securityItems.count { it.riskLevel != SecurityRiskLevel.SAFE }
+                _uiState.update { state ->
+                    state.copy(
+                        optimizeProgress = 0.68f,
+                        optimizeSteps = state.optimizeSteps.mapIndexed { idx, s ->
+                            when (idx) {
+                                1 -> s.copy(detail = "Done • ${securityItems.size} apps ($flaggedCount flagged)", isDone = true, isActive = false)
+                                2 -> s.copy(detail = "Verifying overlays, Accessibility & ADB...", isActive = true)
+                                else -> s
+                            }
+                        }
+                    )
+                }
+
                 val paymentReport = container.securityGuard.checkPaymentEnvironment()
-                _uiState.update { it.copy(optimizeProgress = 0.84f) }
+                _uiState.update { state ->
+                    state.copy(
+                        optimizeProgress = 0.84f,
+                        optimizeSteps = state.optimizeSteps.mapIndexed { idx, s ->
+                            when (idx) {
+                                2 -> s.copy(detail = if (paymentReport.isSafe) "Done • Protected" else "Done • Review recommended", isDone = true, isActive = false)
+                                3 -> s.copy(detail = "Inspecting boot receivers...", isActive = true)
+                                else -> s
+                            }
+                        }
+                    )
+                }
 
                 val autoLaunchApps = container.securityGuard.scanAutoLaunchApps()
+                val unrestrictedCount = autoLaunchApps.count { !it.isBackgroundRestricted }
                 ticker.cancel()
-                _uiState.update { it.copy(optimizeProgress = 1f) }
-                delay(110L)
+                _uiState.update { state ->
+                    state.copy(
+                        optimizeProgress = 1f,
+                        optimizeSteps = state.optimizeSteps.mapIndexed { idx, s ->
+                            when (idx) {
+                                3 -> s.copy(detail = "Done • $unrestrictedCount unrestricted startup app(s)", isDone = true, isActive = false)
+                                4 -> s.copy(detail = "Computing health score...", isActive = true)
+                                else -> s
+                            }
+                        }
+                    )
+                }
+                delay(120L)
 
                 var finalScore = 100
+                var finalGrade = "Optimal"
                 _uiState.update {
-                    val updated = updateHealthScore(
+                    val tempUpdated = updateHealthScore(
                         it.copy(
                             isOptimizingAll = false,
                             optimizeProgress = null,
@@ -940,8 +1016,19 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
                             scanHistory = container.db.getScanHistory()
                         )
                     )
-                    finalScore = updated.healthScore?.totalScore ?: 100
-                    updated
+                    finalScore = tempUpdated.healthScore?.totalScore ?: 100
+                    finalGrade = tempUpdated.healthScore?.gradeLabel ?: "Optimal"
+                    tempUpdated.copy(
+                        optimizeBannerDone = true,
+                        isOptimizeBannerVisible = true,
+                        optimizeSteps = tempUpdated.optimizeSteps.mapIndexed { idx, s ->
+                            if (idx == 4) {
+                                s.copy(detail = "Done • Score $finalScore% ($finalGrade)", isDone = true, isActive = false)
+                            } else {
+                                s.copy(isDone = true, isActive = false)
+                            }
+                        }
+                    )
                 }
 
                 val junkNote = if (cleanResult != null && cleanResult.itemsAffected > 0) {
@@ -950,6 +1037,12 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
                     ""
                 }
                 _messages.emit("Optimized! Health score $finalScore/100$junkNote")
+
+                optimizeBannerHideJob?.cancel()
+                optimizeBannerHideJob = viewModelScope.launch {
+                    delay(6500L)
+                    _uiState.update { it.copy(isOptimizeBannerVisible = false) }
+                }
             } finally {
                 ticker.cancel()
                 _uiState.update { it.copy(isOptimizingAll = false, optimizeProgress = null) }
