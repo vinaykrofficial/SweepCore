@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/app-icon.png" width="118" height="118" alt="SweepCore App Icon" />
+
 # SweepCore
 
 ### Rootless Android Phone Cleaner, Media Optimizer & Device Health Manager
@@ -21,10 +23,6 @@ Built with **Kotlin**, **Jetpack Compose (Material 3)**, **Wallpaper-Linked Mate
 <p>
   <a href="https://github.com/vinaykrofficial/SweepCore/releases/latest/download/SweepCore-v1.0.1.apk">
     <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20Download%20SweepCore%20APK-Latest%20Release-059669?style=for-the-badge&logo=android&logoColor=white" alt="Download SweepCore APK" />
-  </a>
-  &nbsp;
-  <a href="https://github.com/vinaykrofficial/SweepCore/releases">
-    <img src="https://img.shields.io/badge/All%20Releases%20%26%20Dev%20Builds-View%20Changelog-334155?style=for-the-badge&logo=github" alt="All Releases" />
   </a>
 </p>
 
