@@ -131,8 +131,10 @@ private fun JunkScannerTab(state: SweepUiState, vm: SweepCoreViewModel) {
                 Icon(Icons.Rounded.CleaningServices, null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(
-                    if (state.config.dryRunMode) "Preview ($selectedCount)"
-                    else "Trash (${Formatters.formatBytes(selectedBytes)})"
+                    text = if (state.config.dryRunMode) "Preview ($selectedCount)"
+                    else "Trash (${Formatters.formatBytes(selectedBytes)})",
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }

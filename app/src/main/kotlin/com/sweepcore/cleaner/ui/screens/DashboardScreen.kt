@@ -183,7 +183,10 @@ fun DashboardScreen(
                                     )
                                 }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 Button(
                                     onClick = vm::scanStorageAndJunk,
                                     enabled = !state.isScanningStorage
@@ -194,18 +197,18 @@ fun DashboardScreen(
                                             strokeWidth = 2.dp
                                         )
                                         Spacer(Modifier.width(6.dp))
-                                        Text("Scanning")
+                                        Text("Scanning", maxLines = 1)
                                     } else {
                                         Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(6.dp))
-                                        Text("Scan")
+                                        Text("Scan", maxLines = 1)
                                     }
                                 }
                                 if (state.junkItems.any { it.selected }) {
                                     FilledTonalButton(onClick = { vm.cleanSelectedJunk(moveToTrash = true) }) {
                                         Icon(Icons.Rounded.CleaningServices, null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(4.dp))
-                                        Text("Clean")
+                                        Text("Clean", maxLines = 1)
                                     }
                                 }
                             }

@@ -134,7 +134,7 @@ class StorageScannerRepository(
 
                 if (file.isDirectory) {
                     val children = file.listFiles()
-                    if (children != null && children.isEmpty() && file != root) {
+                    if (children != null && children.isEmpty() && file != root && !isProtectedSystemFolder(path, root.absolutePath)) {
                         results += JunkItem(
                             id = UUID.randomUUID().toString(),
                             path = path,
@@ -151,6 +151,8 @@ class StorageScannerRepository(
                 }
 
                 val name = file.name
+                val lowerName = name.lowercase()
+                if (lowerName == ".nomedia" || lowerName == ".database_uuid") return@walkStorage
                 val ext = file.extension.lowercase()
                 val size = file.length()
                 val mod = file.lastModified()
@@ -170,8 +172,7 @@ class StorageScannerRepository(
                             selected = isObsolete
                         )
                     }
-                    size == 0L || ext in setOf("tmp", "temp", "log", "bak", "exo") ||
-                        lowerPath.contains("/.thumbnails/") -> {
+                    size == 0L || ext in setOf("tmp", "temp", "log", "bak", "exo") -> {
                         val detail = if (size == 0L) "Zero-byte file" else "Temporary / cache file (.$ext)"
                         results += JunkItem(
                             id = UUID.randomUUID().toString(),
@@ -546,6 +547,11 @@ class StorageScannerRepository(
         return sum
     }
 
+    private fun isProtectedSystemFolder(path: String, rootPath: String): Boolean {
+        val rel = path.removePrefix(rootPath).trimStart('/')
+        return rel in PROTECTED_ROOT_DIRS
+    }
+
     private fun parseDuBytes(output: String): Long {
         val kb = output.trim().split(Regex("\\s+")).firstOrNull()?.toLongOrNull() ?: 0L
         return kb * 1024L
@@ -553,5 +559,23 @@ class StorageScannerRepository(
 
     companion object {
         private const val DAY_MS = 86_400_000L
+        private val PROTECTED_ROOT_DIRS = setOf(
+            "Android",
+            "Android/media",
+            "Android/data",
+            "Android/obb",
+            "Alarms",
+            "Audiobooks",
+            "DCIM",
+            "Documents",
+            "Download",
+            "Movies",
+            "Music",
+            "Notifications",
+            "Pictures",
+            "Podcasts",
+            "Recordings",
+            "Ringtones"
+        )
     }
 }

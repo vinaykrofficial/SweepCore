@@ -73,14 +73,15 @@ fun OptimizerScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text("Health, Privacy & Auto", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
                     Text("Real hardware telemetry — zero placebo RAM killers", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                Spacer(Modifier.width(8.dp))
                 FilledTonalButton(onClick = vm::loadHealthAndPrivacy) {
                     Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Refresh")
+                    Text("Refresh", maxLines = 1, softWrap = false)
                 }
             }
         }
@@ -133,10 +134,10 @@ fun OptimizerScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = vm::openBatterySettings) {
-                            Text("Battery Restrictions")
+                            Text("Battery Settings", maxLines = 1)
                         }
                         OutlinedButton(onClick = { vm.toggleWirelessAdbDialog(true) }) {
-                            Text("Wireless ADB Guide")
+                            Text("Wireless ADB", maxLines = 1)
                         }
                     }
                 }

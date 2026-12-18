@@ -56,7 +56,7 @@ fun MediaAnalyzerScreen(
     vm: SweepCoreViewModel
 ) {
     var activeTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Duplicates & Blur", "Compressor", "Visual Map")
+    val tabs = listOf("Duplicates", "Compressor", "Visual Map")
 
     Column(modifier = Modifier.fillMaxSize()) {
         PrimaryTabRow(selectedTabIndex = activeTab) {
