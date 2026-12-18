@@ -261,31 +261,24 @@ object SweepIcons {
 
     val SettingsGear: ImageVector by lazy {
         ImageVector.Builder("SettingsGear", 24.dp, 24.dp, 24f, 24f).apply {
+            // Sleek architectural hexagon nut silhouette (modern geometric settings mark)
             path(
                 stroke = SolidColor(Color.Black),
-                strokeLineWidth = 1.9f,
+                strokeLineWidth = 1.95f,
                 strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round
             ) {
-                moveTo(12f, 15f)
-                arcTo(3f, 3f, 0f, true, true, 12f, 9f)
-                arcTo(3f, 3f, 0f, true, true, 12f, 15f)
-                moveTo(12f, 3f)
-                lineTo(12f, 5.2f)
-                moveTo(12f, 18.8f)
-                lineTo(12f, 21f)
-                moveTo(3f, 12f)
-                lineTo(5.2f, 12f)
-                moveTo(18.8f, 12f)
-                lineTo(21f, 12f)
-                moveTo(5.6f, 5.6f)
-                lineTo(7.2f, 7.2f)
-                moveTo(16.8f, 16.8f)
-                lineTo(18.4f, 18.4f)
-                moveTo(18.4f, 5.6f)
-                lineTo(16.8f, 7.2f)
-                moveTo(7.2f, 16.8f)
-                lineTo(5.6f, 18.4f)
+                moveTo(12f, 3.1f)
+                lineTo(19.6f, 7.5f)
+                lineTo(19.6f, 16.5f)
+                lineTo(12f, 20.9f)
+                lineTo(4.4f, 16.5f)
+                lineTo(4.4f, 7.5f)
+                close()
+                // Crisp center lens aperture
+                moveTo(12f, 15.2f)
+                arcTo(3.2f, 3.2f, 0f, true, true, 12f, 8.8f)
+                arcTo(3.2f, 3.2f, 0f, true, true, 12f, 15.2f)
             }
         }.build()
     }

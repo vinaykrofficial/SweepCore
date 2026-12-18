@@ -3,7 +3,11 @@ package com.sweepcore.cleaner.ui.screens
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,9 +20,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -48,11 +56,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sweepcore.cleaner.BuildConfig
 import com.sweepcore.cleaner.core.data.Formatters
+import com.sweepcore.cleaner.core.data.update.AppUpdateInstallerRepository
 import com.sweepcore.cleaner.core.model.LocalApkInfo
 import com.sweepcore.cleaner.core.model.ShizukuState
 import com.sweepcore.cleaner.core.model.ThemeMode
@@ -66,6 +77,7 @@ import com.sweepcore.cleaner.ui.components.SweepIcons
 import com.sweepcore.cleaner.ui.theme.StatusDanger
 import com.sweepcore.cleaner.ui.theme.StatusHealthy
 import com.sweepcore.cleaner.ui.theme.StatusWarning
+import com.sweepcore.cleaner.ui.theme.WallpaperPaletteEngine
 import com.sweepcore.cleaner.ui.theme.pressScale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -132,18 +144,90 @@ fun SettingsScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Material You Dynamic Color", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    text = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
-                                        "Use wallpaper accent palette (Android 12+)"
-                                    else "Requires Android 12+",
+                                    text = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1)
+                                        "Links app accent & background tint to phone wallpaper"
+                                    else "Requires Android 8.1+",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Switch(
                                 checked = state.config.dynamicColor,
-                                enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+                                enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1,
                                 onCheckedChange = { enabled -> vm.updateConfig { it.copy(dynamicColor = enabled) } }
                             )
+                        }
+                        if (state.config.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                            val context = LocalContext.current
+                            val suggestions = WallpaperPaletteEngine.rememberWallpaperSuggestions(context)
+                            val isDark = when (state.config.themeMode) {
+                                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                                ThemeMode.LIGHT -> false
+                                ThemeMode.DARK -> true
+                            }
+                            if (suggestions.isNotEmpty()) {
+                                Text(
+                                    text = "Suggested Wallpaper Palettes",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(suggestions, key = { it.key }) { palette ->
+                                        val isSelected = state.config.dynamicPaletteKey == palette.key ||
+                                            (suggestions.none { it.key == state.config.dynamicPaletteKey } && palette == suggestions.first())
+                                        val bgPreview = if (isDark) palette.backgroundPreviewDark else palette.backgroundPreviewLight
+                                        Surface(
+                                            onClick = { vm.updateConfig { it.copy(dynamicPaletteKey = palette.key) } },
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                            border = if (isSelected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Row(horizontalArrangement = Arrangement.spacedBy((-4).dp)) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(16.dp)
+                                                            .clip(CircleShape)
+                                                            .background(bgPreview)
+                                                    )
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(16.dp)
+                                                            .clip(CircleShape)
+                                                            .background(palette.primaryColor)
+                                                    )
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(16.dp)
+                                                            .clip(CircleShape)
+                                                            .background(palette.secondaryColor)
+                                                    )
+                                                }
+                                                Text(
+                                                    text = palette.label,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                    maxLines = 1
+                                                )
+                                                if (isSelected) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.CheckCircle,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -261,12 +345,34 @@ fun SettingsScreen(
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    Text(
-                                        update.releaseNotes,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 4,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    val changeBullets = AppUpdateInstallerRepository.formatReleaseChanges(update.releaseNotes)
+                                    if (changeBullets.isNotEmpty()) {
+                                        Text(
+                                            text = "Changes",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            changeBullets.forEach { bullet ->
+                                                Row(
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    verticalAlignment = Alignment.Top
+                                                ) {
+                                                    Text(
+                                                        text = "•",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                    Text(
+                                                        text = bullet,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                     FlowRow(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalArrangement = Arrangement.spacedBy(6.dp)

@@ -137,4 +137,20 @@ class SweepCoreUnitTest {
         assertTrue(degradedScore.totalScore < 70)
         assertEquals("Needs Attention", degradedScore.gradeLabel)
     }
+
+    @Test
+    fun formatReleaseChanges_extractsCleanBulletsOnly() {
+        val raw = """
+            ## What's Changed
+            - Wallpaper-linked Material You palette suggestions with tinted background
+            - Replaced settings icon with geometric hex mark
+            * Bullet-formatted changelog display in Settings updater
+            Full Changelog: https://github.com/vinaykrofficial/SweepCore/compare/v1.0.0-dev.8...dev
+        """.trimIndent()
+        val bullets = AppUpdateInstallerRepository.formatReleaseChanges(raw)
+        assertEquals(3, bullets.size)
+        assertEquals("Wallpaper-linked Material You palette suggestions with tinted background", bullets[0])
+        assertEquals("Replaced settings icon with geometric hex mark", bullets[1])
+        assertEquals("Bullet-formatted changelog display in Settings updater", bullets[2])
+    }
 }

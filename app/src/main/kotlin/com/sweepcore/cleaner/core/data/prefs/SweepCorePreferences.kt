@@ -32,6 +32,7 @@ class SweepCorePreferences(private val context: Context) {
         val AUTO_PURGE_TRASH = booleanPreferencesKey("auto_purge_trash")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        val DYNAMIC_PALETTE_KEY = stringPreferencesKey("dynamic_palette_key")
         val INCLUDE_PRERELEASES = booleanPreferencesKey("include_prereleases")
         val MOVE_TO_TRASH_DEFAULT = booleanPreferencesKey("move_to_trash_default")
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
@@ -58,6 +59,7 @@ class SweepCorePreferences(private val context: Context) {
             prefs[Keys.AUTO_PURGE_TRASH] = updated.autoPurgeExpiredTrash
             prefs[Keys.THEME_MODE] = updated.themeMode.name
             prefs[Keys.DYNAMIC_COLOR] = updated.dynamicColor
+            prefs[Keys.DYNAMIC_PALETTE_KEY] = updated.dynamicPaletteKey
             prefs[Keys.INCLUDE_PRERELEASES] = updated.includePreReleases
             prefs[Keys.MOVE_TO_TRASH_DEFAULT] = updated.moveToTrashByDefault
             prefs[Keys.AUTO_CHECK_UPDATES] = updated.autoCheckUpdatesOnLaunch
@@ -82,6 +84,7 @@ class SweepCorePreferences(private val context: Context) {
             autoPurgeExpiredTrash = prefs[Keys.AUTO_PURGE_TRASH] ?: true,
             themeMode = themeMode,
             dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
+            dynamicPaletteKey = prefs[Keys.DYNAMIC_PALETTE_KEY] ?: "wallpaper_auto",
             includePreReleases = prefs[Keys.INCLUDE_PRERELEASES] ?: true,
             moveToTrashByDefault = prefs[Keys.MOVE_TO_TRASH_DEFAULT] ?: true,
             autoCheckUpdatesOnLaunch = prefs[Keys.AUTO_CHECK_UPDATES] ?: false,

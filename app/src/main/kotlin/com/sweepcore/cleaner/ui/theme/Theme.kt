@@ -4,8 +4,6 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
@@ -58,12 +56,21 @@ private val LightColorScheme = lightColorScheme(
 fun SweepCoreTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = false,
+    dynamicPaletteKey: String = WallpaperPaletteEngine.KEY_WALLPAPER_AUTO,
     content: @Composable () -> Unit
 ) {
+    val context = LocalContext.current
+    val wallpaperSuggestions = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+        WallpaperPaletteEngine.rememberWallpaperSuggestions(context)
+    } else {
+        emptyList()
+    }
+    val chosenSuggestion = wallpaperSuggestions.firstOrNull { it.key == dynamicPaletteKey }
+        ?: wallpaperSuggestions.firstOrNull()
+
     val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1 && chosenSuggestion != null -> {
+            if (darkTheme) chosenSuggestion.darkScheme else chosenSuggestion.lightScheme
         }
         darkTheme -> DarkColorScheme
         else -> LightColorScheme

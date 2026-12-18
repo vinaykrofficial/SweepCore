@@ -254,6 +254,7 @@ data class CleanScheduleConfig(
     val autoPurgeExpiredTrash: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = false,
+    val dynamicPaletteKey: String = "wallpaper_auto",
     val includePreReleases: Boolean = true,
     val moveToTrashByDefault: Boolean = true,
     val autoCheckUpdatesOnLaunch: Boolean = false,

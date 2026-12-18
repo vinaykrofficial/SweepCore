@@ -53,7 +53,8 @@ class MainActivity : ComponentActivity() {
 
             SweepCoreTheme(
                 darkTheme = darkTheme,
-                dynamicColor = state.config.dynamicColor
+                dynamicColor = state.config.dynamicColor,
+                dynamicPaletteKey = state.config.dynamicPaletteKey
             ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),

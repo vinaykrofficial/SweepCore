@@ -322,5 +322,48 @@ class AppUpdateInstallerRepository(
             }
             return nums to preNum
         }
+
+        /**
+         * Extracts clean change bullet items from GitHub release notes markdown, filtering out headers/meta links.
+         */
+        fun formatReleaseChanges(rawNotes: String): List<String> {
+            if (rawNotes.isBlank()) return emptyList()
+            val cleanedLines = rawNotes
+                .replace("\r\n", "\n")
+                .lines()
+                .map { it.trim() }
+                .filter { line ->
+                    line.isNotBlank() &&
+                        !line.startsWith("#") &&
+                        !line.startsWith("Full Changelog", ignoreCase = true) &&
+                        !line.startsWith("What's Changed", ignoreCase = true) &&
+                        !line.matches(Regex("^changes:?$", RegexOption.IGNORE_CASE))
+                }
+
+            val bullets = mutableListOf<String>()
+            cleanedLines.forEach { rawLine ->
+                val noPrefix = rawLine
+                    .replace(Regex("^[-*•+]\\s+"), "")
+                    .replace(Regex("^\\d+\\.\\s+"), "")
+                    .replace("**", "")
+                    .replace("__", "")
+                    .replace("`", "")
+                    .trim()
+
+                if (noPrefix.isBlank()) return@forEach
+
+                // If the line was an explicit bullet item on GitHub, keep it as a single item
+                val wasExplicitBullet = rawLine.matches(Regex("^([-*•+]|\\d+\\.)\\s+.*"))
+                if (wasExplicitBullet) {
+                    bullets += noPrefix
+                } else {
+                    noPrefix.split(Regex("(?<=\\.)\\s+(?=[A-Z])|;\\s+"))
+                        .map { it.trim().trimEnd('.') }
+                        .filter { it.isNotBlank() }
+                        .forEach { bullets += it }
+                }
+            }
+            return bullets.distinct()
+        }
     }
 }
