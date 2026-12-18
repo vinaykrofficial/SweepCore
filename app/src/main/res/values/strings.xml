@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SweepCore</string>
+    <string name="accessibility_service_description">Optional rootless fallback used only when triggered by you to tap "Clear cache" inside Android App Info settings screens when Shizuku is not active. Never clears app data or collects personal data.</string>
+</resources>

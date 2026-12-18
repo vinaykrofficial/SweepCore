@@ -1,0 +1,329 @@
+package com.sweepcore.cleaner.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoDelete
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.sweepcore.cleaner.core.data.Formatters
+import com.sweepcore.cleaner.core.model.JunkCategory
+import com.sweepcore.cleaner.core.model.ShizukuState
+import com.sweepcore.cleaner.ui.SweepCoreViewModel
+import com.sweepcore.cleaner.ui.SweepUiState
+import com.sweepcore.cleaner.ui.components.ShizukuStatusPill
+import com.sweepcore.cleaner.ui.components.StorageDonutChart
+import com.sweepcore.cleaner.ui.components.SweepBentoCard
+import com.sweepcore.cleaner.ui.components.categoryColor
+import com.sweepcore.cleaner.ui.theme.StatusWarning
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun DashboardScreen(
+    state: SweepUiState,
+    vm: SweepCoreViewModel,
+    onOpenCleanerCategory: (JunkCategory) -> Unit
+) {
+    val overview = state.storageOverview
+    val totalJunkBytes = state.junkItems.filter { it.selected }.sumOf { it.sizeBytes }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "SweepCore",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = if (state.config.dryRunMode) "Dry-Run Preview Mode ON"
+                        else "Rootless Storage & Health Manager",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (state.config.dryRunMode) StatusWarning else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                ShizukuStatusPill(
+                    state = state.shizukuState,
+                    onClick = {
+                        if (state.shizukuState == ShizukuState.PERMISSION_REQUIRED) {
+                            vm.requestShizukuPermission()
+                        } else {
+                            vm.toggleWirelessAdbDialog(true)
+                        }
+                    }
+                )
+            }
+        }
+
+        if (!state.hasAllFilesAccess || !state.hasUsageStatsAccess) {
+            item {
+                SweepBentoCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.Security,
+                                contentDescription = null,
+                                tint = StatusWarning
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "Grant Optional Access for Full Scans",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Text(
+                            text = "No root required. Standard permissions allow safe scanning; All Files Access & Usage Access unlock APK/orphan detection and per-app cache size metrics.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (!state.hasAllFilesAccess) {
+                                FilledTonalButton(onClick = vm::openAllFilesSettings) {
+                                    Icon(Icons.Rounded.FolderOpen, null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("All Files")
+                                }
+                            }
+                            if (!state.hasUsageStatsAccess) {
+                                FilledTonalButton(onClick = vm::openUsageAccessSettings) {
+                                    Icon(Icons.Rounded.WarningAmber, null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Usage Access")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            SweepBentoCard {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        StorageDonutChart(
+                            slices = overview?.slices ?: emptyList(),
+                            usedBytes = overview?.usedBytes ?: 0L,
+                            totalBytes = overview?.totalBytes ?: 1L
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Device Storage",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "${Formatters.formatBytes(overview?.usedBytes ?: 0L)} of ${Formatters.formatBytes(overview?.totalBytes ?: 0L)}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (state.junkItems.isNotEmpty()) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    shape = RoundedCornerShape(10.dp)
+                                ) {
+                                    Text(
+                                        text = "Reclaimable: ${Formatters.formatBytes(totalJunkBytes)}",
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = vm::scanStorageAndJunk,
+                                    enabled = !state.isScanningStorage
+                                ) {
+                                    if (state.isScanningStorage) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(16.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Scanning")
+                                    } else {
+                                        Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Scan")
+                                    }
+                                }
+                                if (state.junkItems.any { it.selected }) {
+                                    FilledTonalButton(onClick = { vm.cleanSelectedJunk(moveToTrash = true) }) {
+                                        Icon(Icons.Rounded.CleaningServices, null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Clean")
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        (overview?.slices ?: emptyList()).forEach { slice ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(categoryColor(slice.type))
+                                )
+                                Spacer(Modifier.width(5.dp))
+                                Text(
+                                    text = "${slice.type.label}: ${Formatters.formatBytes(slice.bytes)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Text(
+                text = "Quick Clean Breakdown",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        items(overview?.quickCleanCards ?: emptyList(), key = { it.category.name }) { card ->
+            SweepBentoCard(onClick = { onOpenCleanerCategory(card.category) }) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = card.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = card.subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = if (card.itemCount == 0) "Not scanned or 0 items"
+                            else "${card.itemCount} item(s) • ${Formatters.formatBytes(card.totalBytes)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    if (card.itemCount > 0) {
+                        OutlinedButton(onClick = { vm.quickCleanCategory(card.category) }) {
+                            Icon(Icons.Rounded.AutoDelete, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Clean")
+                        }
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.PlayArrow,
+                            contentDescription = "Open",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        if (state.scanHistory.isNotEmpty()) {
+            item {
+                Text(
+                    text = "Recent Maintenance Log",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            items(state.scanHistory.take(4), key = { it.id }) { entry ->
+                SweepBentoCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = entry.actionLabel + if (entry.wasDryRun) " (Dry-Run)" else "",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "${entry.itemsAffected} item(s) • ${Formatters.formatRelativeTime(entry.timestampMs)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            text = Formatters.formatBytes(entry.bytesReclaimed),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

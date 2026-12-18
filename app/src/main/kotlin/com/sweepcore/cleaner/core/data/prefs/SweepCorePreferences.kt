@@ -1,0 +1,80 @@
+package com.sweepcore.cleaner.core.data.prefs
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.sweepcore.cleaner.core.model.CleanScheduleConfig
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.sweepDataStore: DataStore<Preferences> by preferencesDataStore(name = "sweepcore_prefs")
+
+class SweepCorePreferences(private val context: Context) {
+
+    private object Keys {
+        val DRY_RUN_MODE = booleanPreferencesKey("dry_run_mode")
+        val TRASH_RETENTION_DAYS = intPreferencesKey("trash_retention_days")
+        val SCREENSHOT_AGE_DAYS = intPreferencesKey("screenshot_age_days")
+        val DOWNLOAD_AGE_DAYS = intPreferencesKey("download_age_days")
+        val JPEG_QUALITY = intPreferencesKey("jpeg_quality")
+        val STRIP_EXIF_DEFAULT = booleanPreferencesKey("strip_exif_default")
+        val AUTO_CLEAN_ENABLED = booleanPreferencesKey("auto_clean_enabled")
+        val AUTO_CLEAN_INTERVAL_DAYS = intPreferencesKey("auto_clean_interval_days")
+        val AUTO_CLEAN_APKS = booleanPreferencesKey("auto_clean_apks")
+        val AUTO_CLEAN_EMPTY_TEMP = booleanPreferencesKey("auto_clean_empty_temp")
+        val AUTO_PURGE_TRASH = booleanPreferencesKey("auto_purge_trash")
+    }
+
+    val configFlow: Flow<CleanScheduleConfig> = context.sweepDataStore.data.map { prefs ->
+        CleanScheduleConfig(
+            dryRunMode = prefs[Keys.DRY_RUN_MODE] ?: false,
+            trashRetentionDays = prefs[Keys.TRASH_RETENTION_DAYS] ?: 7,
+            screenshotAgeDays = prefs[Keys.SCREENSHOT_AGE_DAYS] ?: 30,
+            downloadAgeDays = prefs[Keys.DOWNLOAD_AGE_DAYS] ?: 60,
+            jpegQuality = prefs[Keys.JPEG_QUALITY] ?: 82,
+            stripExifByDefault = prefs[Keys.STRIP_EXIF_DEFAULT] ?: true,
+            autoCleanEnabled = prefs[Keys.AUTO_CLEAN_ENABLED] ?: false,
+            autoCleanIntervalDays = prefs[Keys.AUTO_CLEAN_INTERVAL_DAYS] ?: 7,
+            autoCleanApks = prefs[Keys.AUTO_CLEAN_APKS] ?: true,
+            autoCleanEmptyTemp = prefs[Keys.AUTO_CLEAN_EMPTY_TEMP] ?: true,
+            autoPurgeExpiredTrash = prefs[Keys.AUTO_PURGE_TRASH] ?: true
+        )
+    }
+
+    suspend fun getConfig(): CleanScheduleConfig = configFlow.first()
+
+    suspend fun updateConfig(transform: (CleanScheduleConfig) -> CleanScheduleConfig) {
+        context.sweepDataStore.edit { prefs ->
+            val current = CleanScheduleConfig(
+                dryRunMode = prefs[Keys.DRY_RUN_MODE] ?: false,
+                trashRetentionDays = prefs[Keys.TRASH_RETENTION_DAYS] ?: 7,
+                screenshotAgeDays = prefs[Keys.SCREENSHOT_AGE_DAYS] ?: 30,
+                downloadAgeDays = prefs[Keys.DOWNLOAD_AGE_DAYS] ?: 60,
+                jpegQuality = prefs[Keys.JPEG_QUALITY] ?: 82,
+                stripExifByDefault = prefs[Keys.STRIP_EXIF_DEFAULT] ?: true,
+                autoCleanEnabled = prefs[Keys.AUTO_CLEAN_ENABLED] ?: false,
+                autoCleanIntervalDays = prefs[Keys.AUTO_CLEAN_INTERVAL_DAYS] ?: 7,
+                autoCleanApks = prefs[Keys.AUTO_CLEAN_APKS] ?: true,
+                autoCleanEmptyTemp = prefs[Keys.AUTO_CLEAN_EMPTY_TEMP] ?: true,
+                autoPurgeExpiredTrash = prefs[Keys.AUTO_PURGE_TRASH] ?: true
+            )
+            val updated = transform(current)
+            prefs[Keys.DRY_RUN_MODE] = updated.dryRunMode
+            prefs[Keys.TRASH_RETENTION_DAYS] = updated.trashRetentionDays
+            prefs[Keys.SCREENSHOT_AGE_DAYS] = updated.screenshotAgeDays
+            prefs[Keys.DOWNLOAD_AGE_DAYS] = updated.downloadAgeDays
+            prefs[Keys.JPEG_QUALITY] = updated.jpegQuality
+            prefs[Keys.STRIP_EXIF_DEFAULT] = updated.stripExifByDefault
+            prefs[Keys.AUTO_CLEAN_ENABLED] = updated.autoCleanEnabled
+            prefs[Keys.AUTO_CLEAN_INTERVAL_DAYS] = updated.autoCleanIntervalDays
+            prefs[Keys.AUTO_CLEAN_APKS] = updated.autoCleanApks
+            prefs[Keys.AUTO_CLEAN_EMPTY_TEMP] = updated.autoCleanEmptyTemp
+            prefs[Keys.AUTO_PURGE_TRASH] = updated.autoPurgeExpiredTrash
+        }
+    }
+}
