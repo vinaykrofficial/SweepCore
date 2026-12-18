@@ -11,13 +11,16 @@ android {
     applicationId = "com.sweepcore.cleaner"
     minSdk = 26
     targetSdk = 36
-    versionCode = 3
-    versionName = "1.0.0-dev.3"
+    versionCode = 4
+    versionName = "1.0.0-dev.4"
   }
 
   buildTypes {
     release {
-      isMinifyEnabled = false
+      isMinifyEnabled = true
+      isShrinkResources = true
+      // Allows direct installation of R8-optimized dev builds until a production keystore is configured
+      signingConfig = signingConfigs.getByName("debug")
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
   }

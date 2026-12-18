@@ -405,21 +405,23 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     // Apps & Debloater
-    fun loadAppsAndDebloater() {
+    fun loadAppsAndDebloater(forceRefreshDebloat: Boolean = false) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingApps = true) }
             val apps = container.appManager.getInstalledApps(
                 includeSystem = _uiState.value.includeSystemApps,
                 sortOption = _uiState.value.appSortOption
             )
-            val debloat = container.appManager.getDebloatCatalog()
             _uiState.update {
                 it.copy(
                     isLoadingApps = false,
                     installedApps = apps,
-                    debloatCatalog = debloat,
                     debloatLogs = container.db.getDebloatLogs()
                 )
+            }
+            if (forceRefreshDebloat || _uiState.value.debloatCatalog.isEmpty()) {
+                val debloat = container.appManager.getDebloatCatalog()
+                _uiState.update { it.copy(debloatCatalog = debloat) }
             }
         }
     }
@@ -489,7 +491,7 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
             }
             if (res.isSuccess) {
                 _messages.emit("${if (uninstall) "Uninstalled" else "Disabled"} ${item.appLabel}")
-                loadAppsAndDebloater()
+                loadAppsAndDebloater(forceRefreshDebloat = true)
             } else {
                 _messages.emit("Failed: ${res.output}")
             }
@@ -505,7 +507,7 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
             val res = container.appManager.restoreBloat(packageName)
             if (res.isSuccess) {
                 _messages.emit("Restored $packageName")
-                loadAppsAndDebloater()
+                loadAppsAndDebloater(forceRefreshDebloat = true)
             } else {
                 _messages.emit("Restore failed: ${res.output}")
             }

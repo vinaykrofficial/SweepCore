@@ -1,6 +1,5 @@
 package com.sweepcore.cleaner.ui.components
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -46,7 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,13 +73,15 @@ fun FileThumbnailBox(
     val isVideo = remember(path, isDirectory) {
         !isDirectory && FilePreviewHelper.isVideoFile(path)
     }
-    var thumbBitmap by remember(path) { mutableStateOf<Bitmap?>(null) }
+    var thumbBitmap by remember(path) {
+        mutableStateOf<ImageBitmap?>(
+            if (isMedia) FilePreviewHelper.getCachedThumbnail(path, sizePx = 192) else null
+        )
+    }
 
     LaunchedEffect(path, isMedia) {
-        thumbBitmap = if (isMedia) {
-            FilePreviewHelper.loadThumbnail(path, sizePx = 192)
-        } else {
-            null
+        if (isMedia && thumbBitmap == null) {
+            thumbBitmap = FilePreviewHelper.loadThumbnail(path, sizePx = 192)
         }
     }
 
@@ -96,7 +97,7 @@ fun FileThumbnailBox(
         val bmp = thumbBitmap
         if (bmp != null) {
             Image(
-                bitmap = bmp.asImageBitmap(),
+                bitmap = bmp,
                 contentDescription = "File preview",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()

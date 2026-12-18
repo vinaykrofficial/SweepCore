@@ -75,9 +75,7 @@ fun SweepBentoCard(
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
-    val base = modifier
-        .fillMaxWidth()
-        .pressScale(enabled = onClick != null)
+    val base = modifier.fillMaxWidth()
     val clickableModifier = if (onClick != null) base.clickable(onClick = onClick) else base
     Card(
         modifier = clickableModifier,
@@ -183,16 +181,21 @@ fun StorageDonutChart(
         animationSpec = SweepMotion.SpringSnappy,
         label = "donutUsedFraction"
     )
-    val radarTransition = rememberInfiniteTransition(label = "radarPulse")
-    val radarSweepAngle by radarTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "radarAngle"
-    )
+    // Only allocate an infinite transition while actively scanning so idle Dashboard runs at 0 redraws
+    val radarSweepAngle = if (isScanning) {
+        val radarTransition = rememberInfiniteTransition(label = "radarPulse")
+        radarTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1100, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "radarAngle"
+        ).value
+    } else {
+        0f
+    }
 
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
     val primaryColor = MaterialTheme.colorScheme.primary

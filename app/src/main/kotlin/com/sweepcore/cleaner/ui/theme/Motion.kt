@@ -5,42 +5,29 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 
 /**
- * Design-engineering motion curves and spring physics inspired by:
- * - emilkowalski/skills (strong ease-out, responsive press scale, <300ms UI timings)
- * - motiondivision/motion & franciscop/ola (interruptible springs for live values)
- * - juliangarnier/anime, jeremyckahn/shifty & CreateJS/TweenJS (layered stagger & tween curves)
+ * High-refresh-rate (90Hz / 120Hz / 144Hz) motion curves and spring physics.
+ * Zero per-item pointerInput loops so LazyColumn scrolling stays locked at native display refresh rate.
  */
 object SweepMotion {
     val EaseOutStrong = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
     val EaseInOutStrong = CubicBezierEasing(0.77f, 0f, 0.175f, 1f)
     val EaseDrawer = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 
-    const val DURATION_PRESS_MS = 130
-    const val DURATION_UI_FAST_MS = 180
-    const val DURATION_UI_MEDIUM_MS = 240
-    const val DURATION_SHEET_MS = 320
+    const val DURATION_PRESS_MS = 110
+    const val DURATION_UI_FAST_MS = 150
+    const val DURATION_UI_MEDIUM_MS = 220
 
     val SpringSnappy = spring<Float>(
-        dampingRatio = 0.84f,
+        dampingRatio = 0.86f,
         stiffness = Spring.StiffnessMediumLow
-    )
-
-    val SpringGentle = spring<Float>(
-        dampingRatio = 0.90f,
-        stiffness = Spring.StiffnessLow
     )
 
     fun <T> uiTween(durationMs: Int = DURATION_UI_FAST_MS) = tween<T>(
@@ -50,15 +37,14 @@ object SweepMotion {
 }
 
 /**
- * Applies subtle tactile press feedback (scale 0.975f) on pointer down without interfering
- * with child clickable / scroll gestures.
+ * Lightweight press feedback using an existing InteractionSource (no extra pointerInput coroutines).
  */
+@Composable
 fun Modifier.pressScale(
-    enabled: Boolean = true,
+    interactionSource: InteractionSource,
     targetScale: Float = 0.975f
-): Modifier = composed {
-    if (!enabled) return@composed this
-    var isPressed by remember { mutableStateOf(false) }
+): Modifier {
+    val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed) targetScale else 1f,
         animationSpec = tween(
@@ -67,17 +53,17 @@ fun Modifier.pressScale(
         ),
         label = "pressScale"
     )
-    this
-        .graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-        }
-        .pointerInput(enabled) {
-            awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false)
-                isPressed = true
-                waitForUpOrCancellation()
-                isPressed = false
-            }
-        }
+    return this.graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
 }
+
+/**
+ * No-op overload kept source-compatible for list/button call sites where Android's native
+ * RenderThread ripple provides zero-overhead 120Hz feedback without extra composition slots.
+ */
+fun Modifier.pressScale(
+    enabled: Boolean = true,
+    targetScale: Float = 0.975f
+): Modifier = this

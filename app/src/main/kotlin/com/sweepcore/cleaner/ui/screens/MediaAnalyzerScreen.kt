@@ -403,7 +403,7 @@ private fun VisualStorageMapTab(
             }
         }
 
-        items(current?.children ?: emptyList(), key = { it.path }) { node ->
+        items(current?.children ?: emptyList(), key = { it.path }, contentType = { "storage_node" }) { node ->
             SweepBentoCard(
                 onClick = {
                     if (node.isDirectory) {

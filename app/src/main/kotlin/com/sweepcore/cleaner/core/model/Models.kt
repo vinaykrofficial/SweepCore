@@ -1,5 +1,6 @@
 package com.sweepcore.cleaner.core.model
 
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
 enum class StorageCategoryType(val label: String) {
@@ -26,6 +27,7 @@ data class StorageOverview(
     val quickCleanCards: List<QuickCleanSummary>
 )
 
+@Immutable
 data class QuickCleanSummary(
     val category: JunkCategory,
     val title: String,
@@ -43,6 +45,7 @@ enum class JunkCategory(val title: String, val safeByDefault: Boolean) {
     ORPHAN_CORPSES("Uninstalled App Corpses", true)
 }
 
+@Immutable
 data class JunkItem(
     val id: String,
     val path: String,
@@ -62,6 +65,7 @@ enum class MediaGroupType(val label: String) {
     DARK_PHOTO("Dark / Underexposed")
 }
 
+@Immutable
 data class MediaCandidate(
     val id: Long,
     val path: String,
@@ -75,6 +79,7 @@ data class MediaCandidate(
     val selectedForRemoval: Boolean = false
 )
 
+@Immutable
 data class DuplicateGroup(
     val groupId: String,
     val type: MediaGroupType,
@@ -83,6 +88,7 @@ data class DuplicateGroup(
     val reclaimableBytes: Long
 )
 
+@Immutable
 data class CompressionPreview(
     val sourcePath: String,
     val fileName: String,
@@ -94,6 +100,7 @@ data class CompressionPreview(
     val isVideo: Boolean
 )
 
+@Immutable
 data class StorageNode(
     val name: String,
     val path: String,
@@ -118,6 +125,7 @@ enum class AppSortOption(val label: String) {
     TARGET_SDK("Lowest Target SDK")
 }
 
+@Immutable
 data class InstalledAppInfo(
     val packageName: String,
     val label: String,
@@ -153,6 +161,7 @@ data class UadEntry(
     val removal: String = "Expert"
 )
 
+@Immutable
 data class DebloatPackageItem(
     val packageName: String,
     val appLabel: String,

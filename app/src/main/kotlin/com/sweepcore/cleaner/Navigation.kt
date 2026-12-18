@@ -3,11 +3,6 @@ package com.sweepcore.cleaner
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,7 +40,6 @@ import com.sweepcore.cleaner.ui.screens.IntroScreen
 import com.sweepcore.cleaner.ui.screens.MediaAnalyzerScreen
 import com.sweepcore.cleaner.ui.screens.OptimizerScreen
 import com.sweepcore.cleaner.ui.screens.SettingsScreen
-import com.sweepcore.cleaner.ui.theme.SweepMotion
 
 private data class NavDestination(
     val key: NavKey,
@@ -109,24 +103,15 @@ fun MainNavigation(vm: SweepCoreViewModel) {
         }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding)) {
-            val activeDestination: NavKey = if (showSettings) SettingsKey else currentTab
-            AnimatedContent(
-                targetState = activeDestination,
-                transitionSpec = {
-                    (fadeIn(SweepMotion.uiTween(SweepMotion.DURATION_UI_FAST_MS)) +
-                        scaleIn(
-                            initialScale = 0.96f,
-                            animationSpec = SweepMotion.uiTween(SweepMotion.DURATION_UI_FAST_MS)
-                        )).togetherWith(fadeOut(SweepMotion.uiTween(120)))
-                },
-                label = "mainRouteTransition"
-            ) { destination ->
-                when (destination) {
-                    SettingsKey -> SettingsScreen(
-                        state = state,
-                        vm = vm,
-                        onBack = { showSettings = false }
-                    )
+            if (showSettings) {
+                SettingsScreen(
+                    state = state,
+                    vm = vm,
+                    onBack = { showSettings = false }
+                )
+            } else {
+                // Instant tab switching avoids double-rendering heavy LazyColumns at 120Hz
+                when (currentTab) {
                     DashboardKey -> DashboardScreen(
                         state = state,
                         vm = vm,

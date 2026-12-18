@@ -186,7 +186,7 @@ private fun JunkScannerTab(
                     }
                 }
             }
-            items(filtered, key = { it.id }) { item ->
+            items(filtered, key = { it.id }, contentType = { "junk_item" }) { item ->
                 SweepBentoCard(
                     onClick = {
                         onOpenFileSheet(

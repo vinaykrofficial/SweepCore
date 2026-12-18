@@ -176,7 +176,7 @@ private fun AppControlTab(state: SweepUiState, vm: SweepCoreViewModel) {
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(state.installedApps, key = { it.packageName }) { app ->
+            items(state.installedApps, key = { it.packageName }, contentType = { "app_item" }) { app ->
                 SweepBentoCard(onClick = { vm.openAppSettings(app.packageName) }) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
@@ -283,7 +283,7 @@ private fun DebloaterTab(state: SweepUiState, vm: SweepCoreViewModel) {
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(filtered.take(120), key = { it.packageName }) { item ->
+            items(filtered.take(120), key = { it.packageName }, contentType = { "debloat_item" }) { item ->
                 SweepBentoCard {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(

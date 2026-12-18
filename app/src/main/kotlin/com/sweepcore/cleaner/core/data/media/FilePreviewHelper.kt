@@ -11,24 +11,31 @@ import android.os.Build
 import android.util.LruCache
 import android.util.Size
 import android.webkit.MimeTypeMap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
 import com.sweepcore.cleaner.BuildConfig
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.withContext
 import java.io.File
 
+@OptIn(ExperimentalCoroutinesApi::class)
 object FilePreviewHelper {
 
     private val IMAGE_EXTS = setOf("jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "bmp")
     private val VIDEO_EXTS = setOf("mp4", "mkv", "webm", "3gp", "mov", "avi", "m4v")
 
+    private val decodeDispatcher = Dispatchers.IO.limitedParallelism(3)
+
     private val cacheSizeKb = ((Runtime.getRuntime().maxMemory() / 1024L) / 10L)
         .toInt()
         .coerceIn(4096, 20480)
 
-    private val thumbnailCache = object : LruCache<String, Bitmap>(cacheSizeKb) {
-        override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
+    private val bitmapSizeCache = mutableMapOf<String, Int>()
+    private val thumbnailCache = object : LruCache<String, ImageBitmap>(cacheSizeKb) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int = bitmapSizeCache[key] ?: 64
     }
 
     fun isImageFile(path: String): Boolean {
@@ -43,7 +50,10 @@ object FilePreviewHelper {
 
     fun isMediaPreviewable(path: String): Boolean = isImageFile(path) || isVideoFile(path)
 
-    suspend fun loadThumbnail(path: String, sizePx: Int = 180): Bitmap? = withContext(Dispatchers.IO) {
+    fun getCachedThumbnail(path: String, sizePx: Int = 180): ImageBitmap? =
+        thumbnailCache.get("$path@$sizePx")
+
+    suspend fun loadThumbnail(path: String, sizePx: Int = 180): ImageBitmap? = withContext(decodeDispatcher) {
         val cacheKey = "$path@$sizePx"
         thumbnailCache.get(cacheKey)?.let { return@withContext it }
 
@@ -57,9 +67,15 @@ object FilePreviewHelper {
         }
 
         if (bmp != null) {
-            thumbnailCache.put(cacheKey, bmp)
+            val imageBmp = bmp.asImageBitmap()
+            synchronized(bitmapSizeCache) {
+                bitmapSizeCache[cacheKey] = (bmp.byteCount / 1024).coerceAtLeast(1)
+            }
+            thumbnailCache.put(cacheKey, imageBmp)
+            imageBmp
+        } else {
+            null
         }
-        bmp
     }
 
     private fun decodeImageThumb(file: File, targetPx: Int): Bitmap? {
