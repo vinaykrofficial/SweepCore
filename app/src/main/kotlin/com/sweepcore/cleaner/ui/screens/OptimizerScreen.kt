@@ -44,9 +44,11 @@ import com.sweepcore.cleaner.core.data.Formatters
 import com.sweepcore.cleaner.ui.SweepCoreViewModel
 import com.sweepcore.cleaner.ui.SweepUiState
 import com.sweepcore.cleaner.ui.components.SweepBentoCard
+import com.sweepcore.cleaner.ui.components.SweepIcons
 import com.sweepcore.cleaner.ui.theme.StatusDanger
 import com.sweepcore.cleaner.ui.theme.StatusHealthy
 import com.sweepcore.cleaner.ui.theme.StatusWarning
+import com.sweepcore.cleaner.ui.theme.pressScale
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -81,13 +83,13 @@ fun OptimizerScreen(
                 }
                 Spacer(Modifier.width(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    FilledTonalButton(onClick = vm::loadHealthAndPrivacy) {
+                    FilledTonalButton(onClick = vm::loadHealthAndPrivacy, modifier = Modifier.pressScale()) {
                         Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Refresh", maxLines = 1, softWrap = false)
                     }
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Rounded.Settings, contentDescription = "Settings")
+                    IconButton(onClick = onOpenSettings, modifier = Modifier.pressScale()) {
+                        Icon(SweepIcons.SettingsGear, contentDescription = "Settings")
                     }
                 }
             }

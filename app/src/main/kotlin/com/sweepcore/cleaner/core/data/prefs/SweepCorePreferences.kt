@@ -35,6 +35,7 @@ class SweepCorePreferences(private val context: Context) {
         val INCLUDE_PRERELEASES = booleanPreferencesKey("include_prereleases")
         val MOVE_TO_TRASH_DEFAULT = booleanPreferencesKey("move_to_trash_default")
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
+        val HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
     }
 
     val configFlow: Flow<CleanScheduleConfig> = context.sweepDataStore.data.map(::readConfig)
@@ -60,6 +61,7 @@ class SweepCorePreferences(private val context: Context) {
             prefs[Keys.INCLUDE_PRERELEASES] = updated.includePreReleases
             prefs[Keys.MOVE_TO_TRASH_DEFAULT] = updated.moveToTrashByDefault
             prefs[Keys.AUTO_CHECK_UPDATES] = updated.autoCheckUpdatesOnLaunch
+            prefs[Keys.HAS_COMPLETED_ONBOARDING] = updated.hasCompletedOnboarding
         }
     }
 
@@ -82,7 +84,8 @@ class SweepCorePreferences(private val context: Context) {
             dynamicColor = prefs[Keys.DYNAMIC_COLOR] ?: false,
             includePreReleases = prefs[Keys.INCLUDE_PRERELEASES] ?: true,
             moveToTrashByDefault = prefs[Keys.MOVE_TO_TRASH_DEFAULT] ?: true,
-            autoCheckUpdatesOnLaunch = prefs[Keys.AUTO_CHECK_UPDATES] ?: false
+            autoCheckUpdatesOnLaunch = prefs[Keys.AUTO_CHECK_UPDATES] ?: false,
+            hasCompletedOnboarding = prefs[Keys.HAS_COMPLETED_ONBOARDING] ?: false
         )
     }
 }

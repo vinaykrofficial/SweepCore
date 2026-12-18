@@ -247,7 +247,8 @@ data class CleanScheduleConfig(
     val dynamicColor: Boolean = false,
     val includePreReleases: Boolean = true,
     val moveToTrashByDefault: Boolean = true,
-    val autoCheckUpdatesOnLaunch: Boolean = false
+    val autoCheckUpdatesOnLaunch: Boolean = false,
+    val hasCompletedOnboarding: Boolean = false
 )
 
 @Serializable

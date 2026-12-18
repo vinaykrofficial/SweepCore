@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,9 +23,7 @@ import androidx.compose.material.icons.rounded.AutoDelete
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,8 +48,10 @@ import com.sweepcore.cleaner.ui.SweepUiState
 import com.sweepcore.cleaner.ui.components.ShizukuStatusPill
 import com.sweepcore.cleaner.ui.components.StorageDonutChart
 import com.sweepcore.cleaner.ui.components.SweepBentoCard
+import com.sweepcore.cleaner.ui.components.SweepIcons
 import com.sweepcore.cleaner.ui.components.categoryColor
 import com.sweepcore.cleaner.ui.theme.StatusWarning
+import com.sweepcore.cleaner.ui.theme.pressScale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -76,18 +75,38 @@ fun DashboardScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "SweepCore",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Text(
-                        text = if (state.config.dryRunMode) "Dry-Run Preview Mode ON"
-                        else "Rootless Storage & Health Manager",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (state.config.dryRunMode) StatusWarning else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = SweepIcons.LogoMark,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = "SweepCore",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = if (state.config.dryRunMode) "Dry-Run Preview Mode ON"
+                            else "Rootless Storage & Health",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (state.config.dryRunMode) StatusWarning else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ShizukuStatusPill(
@@ -100,8 +119,8 @@ fun DashboardScreen(
                             }
                         }
                     )
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Rounded.Settings, contentDescription = "Settings")
+                    IconButton(onClick = onOpenSettings, modifier = Modifier.pressScale()) {
+                        Icon(SweepIcons.SettingsGear, contentDescription = "Settings")
                     }
                 }
             }
@@ -131,14 +150,14 @@ fun DashboardScreen(
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (!state.hasAllFilesAccess) {
-                                FilledTonalButton(onClick = vm::openAllFilesSettings) {
+                                FilledTonalButton(onClick = vm::openAllFilesSettings, modifier = Modifier.pressScale()) {
                                     Icon(Icons.Rounded.FolderOpen, null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("All Files")
                                 }
                             }
                             if (!state.hasUsageStatsAccess) {
-                                FilledTonalButton(onClick = vm::openUsageAccessSettings) {
+                                FilledTonalButton(onClick = vm::openUsageAccessSettings, modifier = Modifier.pressScale()) {
                                     Icon(Icons.Rounded.WarningAmber, null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(6.dp))
                                     Text("Usage Access")
@@ -161,7 +180,8 @@ fun DashboardScreen(
                         StorageDonutChart(
                             slices = overview?.slices ?: emptyList(),
                             usedBytes = overview?.usedBytes ?: 0L,
-                            totalBytes = overview?.totalBytes ?: 1L
+                            totalBytes = overview?.totalBytes ?: 1L,
+                            isScanning = state.isScanningStorage
                         )
                         Column(
                             modifier = Modifier.weight(1f),
@@ -197,7 +217,8 @@ fun DashboardScreen(
                             ) {
                                 Button(
                                     onClick = vm::scanStorageAndJunk,
-                                    enabled = !state.isScanningStorage
+                                    enabled = !state.isScanningStorage,
+                                    modifier = Modifier.pressScale()
                                 ) {
                                     if (state.isScanningStorage) {
                                         CircularProgressIndicator(
@@ -207,13 +228,16 @@ fun DashboardScreen(
                                         Spacer(Modifier.width(6.dp))
                                         Text("Scanning", maxLines = 1)
                                     } else {
-                                        Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
+                                        Icon(SweepIcons.RadarPulse, null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(6.dp))
                                         Text("Scan", maxLines = 1)
                                     }
                                 }
                                 if (state.junkItems.any { it.selected }) {
-                                    FilledTonalButton(onClick = { vm.cleanSelectedJunk(moveToTrash = true) }) {
+                                    FilledTonalButton(
+                                        onClick = { vm.cleanSelectedJunk() },
+                                        modifier = Modifier.pressScale()
+                                    ) {
                                         Icon(Icons.Rounded.CleaningServices, null, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(4.dp))
                                         Text("Clean", maxLines = 1)
@@ -283,10 +307,13 @@ fun DashboardScreen(
                         )
                     }
                     if (card.itemCount > 0) {
-                        OutlinedButton(onClick = { vm.quickCleanCategory(card.category) }) {
+                        OutlinedButton(
+                            onClick = { vm.quickCleanCategory(card.category) },
+                            modifier = Modifier.pressScale()
+                        ) {
                             Icon(Icons.Rounded.AutoDelete, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Clean")
+                            Text("Clean", maxLines = 1)
                         }
                     } else {
                         Icon(

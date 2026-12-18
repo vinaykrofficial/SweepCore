@@ -7,6 +7,7 @@ import com.sweepcore.cleaner.core.model.DebloatRisk
 import com.sweepcore.cleaner.core.model.ShizukuState
 import com.sweepcore.cleaner.ui.components.RiskBadge
 import com.sweepcore.cleaner.ui.components.ShizukuStatusPill
+import com.sweepcore.cleaner.ui.screens.IntroScreen
 import com.sweepcore.cleaner.ui.theme.SweepCoreTheme
 import org.junit.Rule
 import org.junit.Test
@@ -24,7 +25,19 @@ class SweepComponentsTest {
                 RiskBadge(risk = DebloatRisk.RECOMMENDED)
             }
         }
-        composeRule.onNodeWithText("Shizuku Active (ADB Mode)").assertExists()
+        composeRule.onNodeWithText("Shizuku Ready").assertExists()
         composeRule.onNodeWithText("Recommended").assertExists()
+    }
+
+    @Test
+    fun introScreen_rendersFirstPageAndActions() {
+        composeRule.setContent {
+            SweepCoreTheme {
+                IntroScreen(onFinish = {})
+            }
+        }
+        composeRule.onNodeWithText("Precision Storage Cleaner").assertExists()
+        composeRule.onNodeWithText("Continue").assertExists()
+        composeRule.onNodeWithText("Skip").assertExists()
     }
 }

@@ -3,16 +3,15 @@ package com.sweepcore.cleaner
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.CleaningServices
-import androidx.compose.material.icons.rounded.Dashboard
-import androidx.compose.material.icons.rounded.MonitorHeart
-import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,12 +37,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.sweepcore.cleaner.core.model.ShizukuState
 import com.sweepcore.cleaner.ui.SweepCoreViewModel
+import com.sweepcore.cleaner.ui.components.SweepIcons
 import com.sweepcore.cleaner.ui.screens.AppsScreen
 import com.sweepcore.cleaner.ui.screens.CleanerScreen
 import com.sweepcore.cleaner.ui.screens.DashboardScreen
+import com.sweepcore.cleaner.ui.screens.IntroScreen
 import com.sweepcore.cleaner.ui.screens.MediaAnalyzerScreen
 import com.sweepcore.cleaner.ui.screens.OptimizerScreen
 import com.sweepcore.cleaner.ui.screens.SettingsScreen
+import com.sweepcore.cleaner.ui.theme.SweepMotion
 
 private data class NavDestination(
     val key: NavKey,
@@ -52,11 +54,11 @@ private data class NavDestination(
 )
 
 private val DESTINATIONS = listOf(
-    NavDestination(DashboardKey, "Overview", Icons.Rounded.Dashboard),
-    NavDestination(CleanerKey, "Cleaner", Icons.Rounded.CleaningServices),
-    NavDestination(MediaKey, "Media", Icons.Rounded.PhotoLibrary),
-    NavDestination(AppsKey, "Apps", Icons.Rounded.Apps),
-    NavDestination(HealthKey, "Health", Icons.Rounded.MonitorHeart)
+    NavDestination(DashboardKey, "Overview", SweepIcons.NavOverview),
+    NavDestination(CleanerKey, "Cleaner", SweepIcons.NavCleaner),
+    NavDestination(MediaKey, "Media", SweepIcons.NavMedia),
+    NavDestination(AppsKey, "Apps", SweepIcons.NavApps),
+    NavDestination(HealthKey, "Health", SweepIcons.NavHealth)
 )
 
 @Composable
@@ -77,11 +79,23 @@ fun MainNavigation(vm: SweepCoreViewModel) {
         }
     }
 
+    if (!state.config.hasCompletedOnboarding) {
+        IntroScreen(
+            onFinish = {
+                showSettings = false
+                vm.completeOnboarding()
+            }
+        )
+        return
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
             if (!showSettings) {
-                NavigationBar {
+                NavigationBar(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ) {
                     DESTINATIONS.forEach { dest ->
                         NavigationBarItem(
                             selected = currentTab == dest.key,
@@ -95,14 +109,24 @@ fun MainNavigation(vm: SweepCoreViewModel) {
         }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding)) {
-            if (showSettings) {
-                SettingsScreen(
-                    state = state,
-                    vm = vm,
-                    onBack = { showSettings = false }
-                )
-            } else {
-                when (currentTab) {
+            val activeDestination: NavKey = if (showSettings) SettingsKey else currentTab
+            AnimatedContent(
+                targetState = activeDestination,
+                transitionSpec = {
+                    (fadeIn(SweepMotion.uiTween(SweepMotion.DURATION_UI_FAST_MS)) +
+                        scaleIn(
+                            initialScale = 0.96f,
+                            animationSpec = SweepMotion.uiTween(SweepMotion.DURATION_UI_FAST_MS)
+                        )).togetherWith(fadeOut(SweepMotion.uiTween(120)))
+                },
+                label = "mainRouteTransition"
+            ) { destination ->
+                when (destination) {
+                    SettingsKey -> SettingsScreen(
+                        state = state,
+                        vm = vm,
+                        onBack = { showSettings = false }
+                    )
                     DashboardKey -> DashboardScreen(
                         state = state,
                         vm = vm,
@@ -120,6 +144,7 @@ fun MainNavigation(vm: SweepCoreViewModel) {
                         vm = vm,
                         onOpenSettings = { showSettings = true }
                     )
+                    else -> Unit
                 }
             }
         }

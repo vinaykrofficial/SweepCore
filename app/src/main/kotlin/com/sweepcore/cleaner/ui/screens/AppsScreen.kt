@@ -53,6 +53,8 @@ import com.sweepcore.cleaner.ui.SweepCoreViewModel
 import com.sweepcore.cleaner.ui.SweepUiState
 import com.sweepcore.cleaner.ui.components.RiskBadge
 import com.sweepcore.cleaner.ui.components.SweepBentoCard
+import com.sweepcore.cleaner.ui.components.SweepIcons
+import com.sweepcore.cleaner.ui.theme.pressScale
 
 @Composable
 fun AppsScreen(
@@ -109,10 +111,10 @@ private fun AppControlTab(state: SweepUiState, vm: SweepCoreViewModel) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Button(onClick = vm::trimAllCaches) {
-                        Icon(Icons.Rounded.CleaningServices, null, modifier = Modifier.size(16.dp))
+                    Button(onClick = vm::trimAllCaches, modifier = Modifier.pressScale()) {
+                        Icon(SweepIcons.ShizukuBolt, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Trim")
+                        Text("Trim", maxLines = 1)
                     }
                 }
                 if (state.shizukuState != ShizukuState.READY && !state.accessibilityConnected) {

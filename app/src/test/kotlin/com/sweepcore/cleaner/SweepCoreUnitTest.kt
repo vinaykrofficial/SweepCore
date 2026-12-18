@@ -1,10 +1,12 @@
 package com.sweepcore.cleaner
 
 import com.sweepcore.cleaner.core.data.Formatters
+import com.sweepcore.cleaner.core.data.media.FilePreviewHelper
 import com.sweepcore.cleaner.core.data.update.AppUpdateInstallerRepository
 import com.sweepcore.cleaner.core.model.DebloatRisk
 import com.sweepcore.cleaner.core.model.ThemeMode
 import com.sweepcore.cleaner.core.model.UadEntry
+import java.io.File
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -71,5 +73,16 @@ class SweepCoreUnitTest {
     @Test
     fun themeMode_exposesAllOptions() {
         assertEquals(listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK), ThemeMode.entries)
+    }
+
+    @Test
+    fun filePreviewHelper_classifiesImagesVideosAndMimeTypes() {
+        assertTrue(FilePreviewHelper.isImageFile("/sdcard/DCIM/photo.JPG"))
+        assertTrue(FilePreviewHelper.isImageFile("/sdcard/Pictures/shot.webp"))
+        assertTrue(FilePreviewHelper.isVideoFile("/sdcard/Movies/clip.mp4"))
+        assertTrue(FilePreviewHelper.isVideoFile("/sdcard/Movies/clip.mkv"))
+        assertFalse(FilePreviewHelper.isImageFile("/sdcard/Movies/clip.mp4"))
+        assertEquals("application/vnd.android.package-archive", FilePreviewHelper.resolveMimeType(File("app.apk")))
+        assertEquals("text/plain", FilePreviewHelper.resolveMimeType(File("crash.log")))
     }
 }

@@ -59,8 +59,10 @@ import com.sweepcore.cleaner.core.model.ThemeMode
 import com.sweepcore.cleaner.ui.SweepCoreViewModel
 import com.sweepcore.cleaner.ui.SweepUiState
 import com.sweepcore.cleaner.ui.components.SweepBentoCard
+import com.sweepcore.cleaner.ui.components.SweepIcons
 import com.sweepcore.cleaner.ui.theme.StatusHealthy
 import com.sweepcore.cleaner.ui.theme.StatusWarning
+import com.sweepcore.cleaner.ui.theme.pressScale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -428,12 +430,12 @@ fun SettingsScreen(
                 }
             }
 
-            // 5. About
+            // 5. About & Intro Replay
             item {
                 SweepBentoCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Android, null, tint = MaterialTheme.colorScheme.primary)
+                            Icon(SweepIcons.LogoMark, null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(8.dp))
                             Text("About SweepCore", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         }
@@ -447,6 +449,12 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary
                         )
+                        OutlinedButton(
+                            onClick = vm::replayOnboarding,
+                            modifier = Modifier.pressScale()
+                        ) {
+                            Text("Replay Intro Tour", maxLines = 1)
+                        }
                     }
                 }
             }

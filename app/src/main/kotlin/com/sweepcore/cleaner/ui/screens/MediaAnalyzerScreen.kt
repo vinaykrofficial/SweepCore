@@ -1,5 +1,6 @@
 package com.sweepcore.cleaner.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -7,20 +8,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AccountTree
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Compress
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.InsertDriveFile
-import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -36,18 +34,25 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sweepcore.cleaner.core.data.Formatters
 import com.sweepcore.cleaner.ui.SweepCoreViewModel
 import com.sweepcore.cleaner.ui.SweepUiState
+import com.sweepcore.cleaner.ui.components.FileActionBottomSheet
+import com.sweepcore.cleaner.ui.components.FileSheetTarget
+import com.sweepcore.cleaner.ui.components.FileThumbnailBox
 import com.sweepcore.cleaner.ui.components.StorageTreemap
 import com.sweepcore.cleaner.ui.components.SweepBentoCard
+import com.sweepcore.cleaner.ui.components.SweepIcons
+import com.sweepcore.cleaner.ui.theme.pressScale
 import kotlin.math.roundToInt
 
 @Composable
@@ -57,6 +62,7 @@ fun MediaAnalyzerScreen(
 ) {
     var activeTab by remember { mutableIntStateOf(0) }
     val tabs = listOf("Duplicates", "Compressor", "Visual Map")
+    var sheetTarget by remember { mutableStateOf<FileSheetTarget?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         PrimaryTabRow(selectedTabIndex = activeTab) {
@@ -70,15 +76,29 @@ fun MediaAnalyzerScreen(
         }
 
         when (activeTab) {
-            0 -> MediaDuplicatesTab(state = state, vm = vm)
-            1 -> MediaCompressorTab(state = state, vm = vm)
-            2 -> VisualStorageMapTab(state = state, vm = vm)
+            0 -> MediaDuplicatesTab(state = state, vm = vm, onOpenFileSheet = { sheetTarget = it })
+            1 -> MediaCompressorTab(state = state, vm = vm, onOpenFileSheet = { sheetTarget = it })
+            2 -> VisualStorageMapTab(state = state, vm = vm, onOpenFileSheet = { sheetTarget = it })
         }
+    }
+
+    sheetTarget?.let { target ->
+        FileActionBottomSheet(
+            target = target,
+            onDismiss = { sheetTarget = null },
+            onOpenWith = { vm.openFileWith(target.path) },
+            onShare = { vm.shareFile(target.path) },
+            onWhitelist = { vm.addWhitelistRule(target.path, "Excluded from Media Optimizer") }
+        )
     }
 }
 
 @Composable
-private fun MediaDuplicatesTab(state: SweepUiState, vm: SweepCoreViewModel) {
+private fun MediaDuplicatesTab(
+    state: SweepUiState,
+    vm: SweepCoreViewModel,
+    onOpenFileSheet: (FileSheetTarget) -> Unit
+) {
     val selectedBytes = state.duplicateGroups.flatMap { it.items }.filter { it.selectedForRemoval }.sumOf { it.sizeBytes }
     val selectedCount = state.duplicateGroups.flatMap { it.items }.count { it.selectedForRemoval }
 
@@ -96,27 +116,31 @@ private fun MediaDuplicatesTab(state: SweepUiState, vm: SweepCoreViewModel) {
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        "Uses SHA-256 for exact duplicates, perceptual dHash for bursts, Laplacian variance for blurry shots, and luminance scoring for dark shots.",
+                        "SHA-256 exact duplicates, dHash bursts, Laplacian blur, and luminance scoring. Tap any thumbnail or filename to Open With...",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = vm::scanMediaIssues, enabled = !state.isScanningMedia) {
+                        Button(
+                            onClick = vm::scanMediaIssues,
+                            enabled = !state.isScanningMedia,
+                            modifier = Modifier.pressScale()
+                        ) {
                             if (state.isScanningMedia) {
                                 CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                 Spacer(Modifier.width(6.dp))
-                                Text("Analyzing...")
+                                Text("Analyzing...", maxLines = 1)
                             } else {
-                                Icon(Icons.Rounded.PhotoLibrary, null, modifier = Modifier.size(16.dp))
+                                Icon(SweepIcons.NavMedia, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Scan Photos & Videos")
+                                Text("Scan Photos & Videos", maxLines = 1)
                             }
                         }
                         if (selectedCount > 0) {
-                            FilledTonalButton(onClick = vm::cleanSelectedMedia) {
+                            FilledTonalButton(onClick = vm::cleanSelectedMedia, modifier = Modifier.pressScale()) {
                                 Icon(Icons.Rounded.CleaningServices, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Trash $selectedCount (${Formatters.formatBytes(selectedBytes)})")
+                                Text("Trash $selectedCount (${Formatters.formatBytes(selectedBytes)})", maxLines = 1)
                             }
                         }
                     }
@@ -126,7 +150,7 @@ private fun MediaDuplicatesTab(state: SweepUiState, vm: SweepCoreViewModel) {
 
         items(state.duplicateGroups, key = { it.groupId }) { group ->
             SweepBentoCard {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "${group.type.label}: ${group.title}",
                         style = MaterialTheme.typography.titleSmall,
@@ -134,18 +158,38 @@ private fun MediaDuplicatesTab(state: SweepUiState, vm: SweepCoreViewModel) {
                     )
                     group.items.forEach { candidate ->
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    onOpenFileSheet(
+                                        FileSheetTarget(
+                                            path = candidate.path,
+                                            name = candidate.name,
+                                            sizeBytes = candidate.sizeBytes,
+                                            detail = "${group.type.label} • ${candidate.width}x${candidate.height}",
+                                            isDirectory = false
+                                        )
+                                    )
+                                }
+                                .padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Checkbox(
                                 checked = candidate.selectedForRemoval,
                                 onCheckedChange = { vm.toggleMediaCandidate(group.groupId, candidate.id) }
                             )
+                            FileThumbnailBox(
+                                path = candidate.path,
+                                isDirectory = false,
+                                size = 54.dp
+                            )
+                            Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = candidate.name,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
+                                    fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -165,7 +209,11 @@ private fun MediaDuplicatesTab(state: SweepUiState, vm: SweepCoreViewModel) {
 }
 
 @Composable
-private fun MediaCompressorTab(state: SweepUiState, vm: SweepCoreViewModel) {
+private fun MediaCompressorTab(
+    state: SweepUiState,
+    vm: SweepCoreViewModel,
+    onOpenFileSheet: (FileSheetTarget) -> Unit
+) {
     val preview = state.compressionPreview
 
     LazyColumn(
@@ -195,7 +243,7 @@ private fun MediaCompressorTab(state: SweepUiState, vm: SweepCoreViewModel) {
                         valueRange = 35f..95f
                     )
                     if (state.samplePhotos.isEmpty()) {
-                        FilledTonalButton(onClick = vm::scanMediaIssues) {
+                        FilledTonalButton(onClick = vm::scanMediaIssues, modifier = Modifier.pressScale()) {
                             Text("Load Device Photos")
                         }
                     }
@@ -206,27 +254,48 @@ private fun MediaCompressorTab(state: SweepUiState, vm: SweepCoreViewModel) {
         if (preview != null) {
             item {
                 SweepBentoCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Preview: ${preview.fileName}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Text(
-                            "Before: ${Formatters.formatBytes(preview.originalBytes)}  →  Estimated After: ${Formatters.formatBytes(preview.estimatedBytes)}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            "Resolution: ${preview.width}x${preview.height} • GPS EXIF present: ${if (preview.hasGpsExif) "Yes" else "No"}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            FileThumbnailBox(path = preview.sourcePath, isDirectory = false, size = 64.dp)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Preview: ${preview.fileName}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    "${Formatters.formatBytes(preview.originalBytes)} → ~${Formatters.formatBytes(preview.estimatedBytes)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    "${preview.width}x${preview.height} • GPS EXIF: ${if (preview.hasGpsExif) "Yes" else "No"}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { vm.compressCurrentPreview(overwriteOriginal = false) }) {
+                            Button(
+                                onClick = { vm.compressCurrentPreview(overwriteOriginal = false) },
+                                modifier = Modifier.pressScale()
+                            ) {
                                 Icon(Icons.Rounded.Compress, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Save Copy")
+                                Text("Save Copy", maxLines = 1)
                             }
-                            OutlinedButton(onClick = { vm.compressCurrentPreview(overwriteOriginal = true) }) {
-                                Text("Replace Original")
+                            OutlinedButton(
+                                onClick = { vm.compressCurrentPreview(overwriteOriginal = true) },
+                                modifier = Modifier.pressScale()
+                            ) {
+                                Text("Replace", maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = { vm.openFileWith(preview.sourcePath) },
+                                modifier = Modifier.pressScale()
+                            ) {
+                                Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.size(16.dp))
                             }
                         }
                     }
@@ -238,12 +307,28 @@ private fun MediaCompressorTab(state: SweepUiState, vm: SweepCoreViewModel) {
             SweepBentoCard(onClick = { vm.previewCompression(photo) }) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    FileThumbnailBox(
+                        path = photo.path,
+                        isDirectory = false,
+                        size = 50.dp,
+                        modifier = Modifier.clickable {
+                            onOpenFileSheet(
+                                FileSheetTarget(
+                                    path = photo.path,
+                                    name = photo.name,
+                                    sizeBytes = photo.sizeBytes,
+                                    detail = "${photo.width}x${photo.height}",
+                                    isDirectory = false
+                                )
+                            )
+                        }
+                    )
+                    Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(photo.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${photo.width}x${photo.height}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${photo.width}x${photo.height} • Tap row to compress, thumb to Open With", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Text(Formatters.formatBytes(photo.sizeBytes), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 }
@@ -253,7 +338,11 @@ private fun MediaCompressorTab(state: SweepUiState, vm: SweepCoreViewModel) {
 }
 
 @Composable
-private fun VisualStorageMapTab(state: SweepUiState, vm: SweepCoreViewModel) {
+private fun VisualStorageMapTab(
+    state: SweepUiState,
+    vm: SweepCoreViewModel,
+    onOpenFileSheet: (FileSheetTarget) -> Unit
+) {
     val current = state.storageRootNode
 
     LazyColumn(
@@ -272,14 +361,14 @@ private fun VisualStorageMapTab(state: SweepUiState, vm: SweepCoreViewModel) {
                         Text("Interactive Storage Treemap", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             if (state.storageNavStack.size > 1) {
-                                OutlinedButton(onClick = { vm.popStorageTree() }) {
+                                OutlinedButton(onClick = { vm.popStorageTree() }, modifier = Modifier.pressScale()) {
                                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text("Up")
                                 }
                             }
-                            FilledTonalButton(onClick = { vm.buildStorageTree(null) }) {
-                                Icon(Icons.Rounded.AccountTree, null, modifier = Modifier.size(16.dp))
+                            FilledTonalButton(onClick = { vm.buildStorageTree(null) }, modifier = Modifier.pressScale()) {
+                                Icon(SweepIcons.TreemapGrid, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text("Analyze")
                             }
@@ -295,7 +384,19 @@ private fun VisualStorageMapTab(state: SweepUiState, vm: SweepCoreViewModel) {
                     StorageTreemap(
                         nodes = current?.children ?: emptyList(),
                         onNodeClick = { node ->
-                            if (node.isDirectory) vm.buildStorageTree(node.path)
+                            if (node.isDirectory) {
+                                vm.buildStorageTree(node.path)
+                            } else {
+                                onOpenFileSheet(
+                                    FileSheetTarget(
+                                        path = node.path,
+                                        name = node.name,
+                                        sizeBytes = node.sizeBytes,
+                                        detail = "File in Explorer",
+                                        isDirectory = false
+                                    )
+                                )
+                            }
                         }
                     )
                 }
@@ -303,21 +404,37 @@ private fun VisualStorageMapTab(state: SweepUiState, vm: SweepCoreViewModel) {
         }
 
         items(current?.children ?: emptyList(), key = { it.path }) { node ->
-            SweepBentoCard(onClick = { if (node.isDirectory) vm.buildStorageTree(node.path) }) {
+            SweepBentoCard(
+                onClick = {
+                    if (node.isDirectory) {
+                        vm.buildStorageTree(node.path)
+                    } else {
+                        onOpenFileSheet(
+                            FileSheetTarget(
+                                path = node.path,
+                                name = node.name,
+                                sizeBytes = node.sizeBytes,
+                                detail = "Storage Explorer",
+                                isDirectory = false
+                            )
+                        )
+                    }
+                }
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = if (node.isDirectory) Icons.Rounded.Folder else Icons.Rounded.InsertDriveFile,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
+                    FileThumbnailBox(
+                        path = node.path,
+                        isDirectory = node.isDirectory,
+                        size = 46.dp
                     )
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(node.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            if (node.isDirectory) "${node.childCount} item(s)" else "File",
+                            if (node.isDirectory) "${node.childCount} item(s)" else "Tap to Open With...",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

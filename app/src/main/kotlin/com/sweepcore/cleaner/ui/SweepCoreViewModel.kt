@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.sweepcore.cleaner.SweepCoreApp
 import com.sweepcore.cleaner.core.data.Formatters
 import com.sweepcore.cleaner.core.data.accessibility.CacheCleanerAccessibilityService
+import com.sweepcore.cleaner.core.data.media.FilePreviewHelper
 import com.sweepcore.cleaner.core.data.update.ApkInstallOutcome
 import com.sweepcore.cleaner.core.model.AppSortOption
 import com.sweepcore.cleaner.core.model.AppUpdateInfo
@@ -652,6 +653,22 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun openUnknownSourcesSettings() = container.appUpdater.openUnknownSourcesSettings()
+    fun completeOnboarding() = updateConfig { it.copy(hasCompletedOnboarding = true) }
+    fun replayOnboarding() = updateConfig { it.copy(hasCompletedOnboarding = false) }
+
+    fun openFileWith(path: String) {
+        container.appUpdater // keep reference clean
+        FilePreviewHelper.openWith(app, path).onFailure { err ->
+            viewModelScope.launch { _messages.emit("No compatible app found: ${err.message}") }
+        }
+    }
+
+    fun shareFile(path: String) {
+        FilePreviewHelper.shareFile(app, path).onFailure { err ->
+            viewModelScope.launch { _messages.emit("Cannot share file: ${err.message}") }
+        }
+    }
+
     fun openAllFilesSettings() = container.deviceHealth.openAllFilesAccessSettings()
     fun openUsageAccessSettings() = container.deviceHealth.openUsageAccessSettings()
     fun openAccessibilitySettings() = container.deviceHealth.openAccessibilitySettings()

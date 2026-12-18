@@ -1,7 +1,13 @@
 package com.sweepcore.cleaner.ui.components
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -47,6 +54,9 @@ import com.sweepcore.cleaner.ui.theme.StatusHealthy
 import com.sweepcore.cleaner.ui.theme.StatusInfo
 import com.sweepcore.cleaner.ui.theme.StatusPurple
 import com.sweepcore.cleaner.ui.theme.StatusWarning
+import com.sweepcore.cleaner.ui.theme.SweepMotion
+import com.sweepcore.cleaner.ui.theme.TabularDisplayStyle
+import com.sweepcore.cleaner.ui.theme.pressScale
 
 fun categoryColor(type: StorageCategoryType): Color = when (type) {
     StorageCategoryType.APPS -> StatusInfo
@@ -65,13 +75,19 @@ fun SweepBentoCard(
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
-    val base = modifier.fillMaxWidth()
+    val base = modifier
+        .fillMaxWidth()
+        .pressScale(enabled = onClick != null)
     val clickableModifier = if (onClick != null) base.clickable(onClick = onClick) else base
     Card(
         modifier = clickableModifier,
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ),
+        border = BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
@@ -95,24 +111,31 @@ fun ShizukuStatusPill(
     }
     Surface(
         modifier = modifier
+            .pressScale()
             .clip(RoundedCornerShape(50))
             .clickable(onClick = onClick),
         color = bg,
-        shape = RoundedCornerShape(50)
+        shape = RoundedCornerShape(50),
+        border = BorderStroke(1.dp, fg.copy(alpha = 0.25f))
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(8.dp)
+                    .size(7.dp)
                     .clip(CircleShape)
                     .background(fg)
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                text = state.label,
+                text = when (state) {
+                    ShizukuState.READY -> "Shizuku Ready"
+                    ShizukuState.PERMISSION_REQUIRED -> "Allow Shizuku"
+                    ShizukuState.NOT_RUNNING -> "Shizuku Stopped"
+                    ShizukuState.UNAVAILABLE -> "ADB / Shizuku"
+                },
                 style = MaterialTheme.typography.labelMedium,
                 color = fg,
                 fontWeight = FontWeight.SemiBold,
@@ -133,7 +156,8 @@ fun RiskBadge(risk: DebloatRisk) {
     }
     Surface(
         color = bg,
-        shape = RoundedCornerShape(8.dp)
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, fg.copy(alpha = 0.25f))
     ) {
         Text(
             text = risk.label,
@@ -150,22 +174,35 @@ fun StorageDonutChart(
     slices: List<StorageCategorySlice>,
     usedBytes: Long,
     totalBytes: Long,
+    isScanning: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val usedFraction = if (totalBytes > 0L) (usedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else 0f
-    val animProgress by animateFloatAsState(
-        targetValue = 1f,
-        animationSpec = tween(700),
-        label = "donutAnim"
+    val targetFraction = if (totalBytes > 0L) (usedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f) else 0f
+    val usedFraction by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = SweepMotion.SpringSnappy,
+        label = "donutUsedFraction"
     )
+    val radarTransition = rememberInfiniteTransition(label = "radarPulse")
+    val radarSweepAngle by radarTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "radarAngle"
+    )
+
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val primaryColor = MaterialTheme.colorScheme.primary
 
     Box(
-        modifier = modifier.size(156.dp),
+        modifier = modifier.size(158.dp),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.size(156.dp)) {
-            val strokeWidth = 18.dp.toPx()
+        Canvas(modifier = Modifier.size(158.dp)) {
+            val strokeWidth = 17.dp.toPx()
             val inset = strokeWidth / 2f
             val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
             val topLeft = Offset(inset, inset)
@@ -182,15 +219,15 @@ fun StorageDonutChart(
 
             val totalSlicesBytes = slices.sumOf { it.bytes }.coerceAtLeast(1L)
             var currentAngle = -90f
-            val totalUsedSweep = 360f * usedFraction * animProgress
+            val totalUsedSweep = 360f * usedFraction
 
             for (slice in slices) {
                 val sweep = (slice.bytes.toFloat() / totalSlicesBytes.toFloat()) * totalUsedSweep
-                if (sweep > 1.2f) {
+                if (sweep > 1.6f) {
                     drawArc(
                         color = categoryColor(slice.type),
                         startAngle = currentAngle,
-                        sweepAngle = sweep - 1.2f,
+                        sweepAngle = sweep - 1.6f,
                         useCenter = false,
                         topLeft = topLeft,
                         size = arcSize,
@@ -199,21 +236,37 @@ fun StorageDonutChart(
                 }
                 currentAngle += sweep
             }
+
+            if (isScanning) {
+                val outerPad = 2.dp.toPx()
+                drawArc(
+                    brush = Brush.sweepGradient(
+                        0f to Color.Transparent,
+                        0.6f to primaryColor.copy(alpha = 0.25f),
+                        1f to primaryColor
+                    ),
+                    startAngle = radarSweepAngle,
+                    sweepAngle = 90f,
+                    useCenter = false,
+                    topLeft = Offset(outerPad, outerPad),
+                    size = Size(size.width - outerPad * 2, size.height - outerPad * 2),
+                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
         }
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = "${(usedFraction * 100).toInt()}%",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
+                style = TabularDisplayStyle
             )
             Text(
-                text = "Used",
+                text = if (isScanning) "Scanning..." else "Used",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = Formatters.formatBytes(totalBytes - usedBytes) + " free",
+                text = Formatters.formatBytes((totalBytes - usedBytes).coerceAtLeast(0L)) + " free",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold
@@ -239,12 +292,12 @@ fun StorageTreemap(
         Box(
             modifier = modifier
                 .fillMaxWidth()
-                .height(140.dp)
+                .height(148.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center
         ) {
-            Text("Tap 'Analyze Storage Tree' to build treemap", style = MaterialTheme.typography.bodySmall)
+            Text("Tap 'Analyze' to render interactive treemap", style = MaterialTheme.typography.bodySmall)
         }
         return
     }
@@ -256,7 +309,7 @@ fun StorageTreemap(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .height(180.dp)
+            .height(190.dp)
             .clip(RoundedCornerShape(18.dp)),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -275,7 +328,7 @@ fun StorageTreemap(
                     onClick = { onNodeClick(node) },
                     modifier = Modifier
                         .weight(w)
-                        .height(180.dp)
+                        .height(190.dp)
                 )
             }
         }
@@ -295,7 +348,7 @@ fun StorageTreemap(
                         onClick = { onNodeClick(node) },
                         modifier = Modifier
                             .weight(w)
-                            .height(180.dp)
+                            .height(190.dp)
                     )
                 }
             }
@@ -312,10 +365,15 @@ private fun TreemapTile(
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(color.copy(alpha = 0.85f))
+            .pressScale()
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(color.copy(alpha = 0.92f), color.copy(alpha = 0.72f))
+                )
+            )
             .clickable(onClick = onClick)
-            .padding(8.dp)
+            .padding(9.dp)
     ) {
         Column {
             Text(
@@ -328,7 +386,7 @@ private fun TreemapTile(
             )
             Text(
                 text = Formatters.formatBytes(node.sizeBytes),
-                color = Color.White.copy(alpha = 0.9f),
+                color = Color.White.copy(alpha = 0.92f),
                 style = MaterialTheme.typography.labelSmall,
                 maxLines = 1
             )

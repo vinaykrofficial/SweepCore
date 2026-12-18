@@ -48,7 +48,12 @@ import com.sweepcore.cleaner.core.data.Formatters
 import com.sweepcore.cleaner.core.model.JunkCategory
 import com.sweepcore.cleaner.ui.SweepCoreViewModel
 import com.sweepcore.cleaner.ui.SweepUiState
+import com.sweepcore.cleaner.ui.components.FileActionBottomSheet
+import com.sweepcore.cleaner.ui.components.FileSheetTarget
+import com.sweepcore.cleaner.ui.components.FileThumbnailBox
 import com.sweepcore.cleaner.ui.components.SweepBentoCard
+import com.sweepcore.cleaner.ui.theme.MonoDetailStyle
+import com.sweepcore.cleaner.ui.theme.pressScale
 
 @Composable
 fun CleanerScreen(
@@ -57,6 +62,7 @@ fun CleanerScreen(
 ) {
     var activeTab by remember { mutableIntStateOf(0) }
     val tabs = listOf("Junk & Corpses", "Trash Bin (${state.trashEntries.size})", "Whitelist (${state.whitelistRules.size})")
+    var sheetTarget by remember { mutableStateOf<FileSheetTarget?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         PrimaryTabRow(selectedTabIndex = activeTab) {
@@ -70,15 +76,29 @@ fun CleanerScreen(
         }
 
         when (activeTab) {
-            0 -> JunkScannerTab(state = state, vm = vm)
-            1 -> TrashBinTab(state = state, vm = vm)
+            0 -> JunkScannerTab(state = state, vm = vm, onOpenFileSheet = { sheetTarget = it })
+            1 -> TrashBinTab(state = state, vm = vm, onOpenFileSheet = { sheetTarget = it })
             2 -> WhitelistTab(state = state, vm = vm)
         }
+    }
+
+    sheetTarget?.let { target ->
+        FileActionBottomSheet(
+            target = target,
+            onDismiss = { sheetTarget = null },
+            onOpenWith = { vm.openFileWith(target.path) },
+            onShare = { vm.shareFile(target.path) },
+            onWhitelist = { vm.addWhitelistRule(target.path, "Excluded from Cleaner") }
+        )
     }
 }
 
 @Composable
-private fun JunkScannerTab(state: SweepUiState, vm: SweepCoreViewModel) {
+private fun JunkScannerTab(
+    state: SweepUiState,
+    vm: SweepCoreViewModel,
+    onOpenFileSheet: (FileSheetTarget) -> Unit
+) {
     val filtered = remember(state.junkItems, state.selectedJunkCategory) {
         val cat = state.selectedJunkCategory
         if (cat == null) state.junkItems else state.junkItems.filter { it.category == cat }
@@ -115,18 +135,23 @@ private fun JunkScannerTab(state: SweepUiState, vm: SweepCoreViewModel) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            FilledTonalButton(onClick = vm::scanStorageAndJunk, enabled = !state.isScanningStorage) {
+            FilledTonalButton(
+                onClick = vm::scanStorageAndJunk,
+                enabled = !state.isScanningStorage,
+                modifier = Modifier.pressScale()
+            ) {
                 Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text(if (state.isScanningStorage) "Scanning..." else "Rescan")
+                Text(if (state.isScanningStorage) "Scanning..." else "Rescan", maxLines = 1)
             }
-            OutlinedButton(onClick = vm::selectSafeJunkOnly) {
-                Text("Select Safe")
+            OutlinedButton(onClick = vm::selectSafeJunkOnly, modifier = Modifier.pressScale()) {
+                Text("Select Safe", maxLines = 1)
             }
             Spacer(Modifier.weight(1f))
             Button(
-                onClick = { vm.cleanSelectedJunk(moveToTrash = true) },
-                enabled = selectedCount > 0
+                onClick = { vm.cleanSelectedJunk() },
+                enabled = selectedCount > 0,
+                modifier = Modifier.pressScale()
             ) {
                 Icon(Icons.Rounded.CleaningServices, null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
@@ -151,7 +176,7 @@ private fun JunkScannerTab(state: SweepUiState, vm: SweepCoreViewModel) {
                     SweepBentoCard {
                         Text(
                             text = if (state.junkItems.isEmpty()) {
-                                "Tap Rescan to hunt obsolete APKs, empty directories, temp logs, WhatsApp/Telegram clutter, old screenshots, forgotten downloads, and uninstalled app corpses."
+                                "Tap Rescan to hunt obsolete APKs, empty directories, temp logs, WhatsApp/Telegram clutter, old screenshots, forgotten downloads, and uninstalled app corpses. Tap any file for Open With..."
                             } else {
                                 "No items detected in this category."
                             },
@@ -162,7 +187,19 @@ private fun JunkScannerTab(state: SweepUiState, vm: SweepCoreViewModel) {
                 }
             }
             items(filtered, key = { it.id }) { item ->
-                SweepBentoCard(onClick = { vm.toggleJunkSelection(item.id) }) {
+                SweepBentoCard(
+                    onClick = {
+                        onOpenFileSheet(
+                            FileSheetTarget(
+                                path = item.path,
+                                name = item.name,
+                                sizeBytes = item.sizeBytes,
+                                detail = item.detail,
+                                isDirectory = item.isDirectory
+                            )
+                        )
+                    }
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -171,6 +208,12 @@ private fun JunkScannerTab(state: SweepUiState, vm: SweepCoreViewModel) {
                             checked = item.selected,
                             onCheckedChange = { vm.toggleJunkSelection(item.id) }
                         )
+                        FileThumbnailBox(
+                            path = item.path,
+                            isDirectory = item.isDirectory,
+                            size = 48.dp
+                        )
+                        Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = item.name,
@@ -182,11 +225,13 @@ private fun JunkScannerTab(state: SweepUiState, vm: SweepCoreViewModel) {
                             Text(
                                 text = "${item.detail} • ${Formatters.formatBytes(item.sizeBytes)}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = item.path,
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MonoDetailStyle,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -207,7 +252,11 @@ private fun JunkScannerTab(state: SweepUiState, vm: SweepCoreViewModel) {
 }
 
 @Composable
-private fun TrashBinTab(state: SweepUiState, vm: SweepCoreViewModel) {
+private fun TrashBinTab(
+    state: SweepUiState,
+    vm: SweepCoreViewModel,
+    onOpenFileSheet: (FileSheetTarget) -> Unit
+) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -223,16 +272,16 @@ private fun TrashBinTab(state: SweepUiState, vm: SweepCoreViewModel) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Safe Grace-Period Trash", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         Text(
-                            text = "Items stay recoverable for ${state.config.trashRetentionDays} day(s) before auto-purge.",
+                            text = "Items stay recoverable for ${state.config.trashRetentionDays} day(s). Tap any item to Open With... or Restore.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     if (state.trashEntries.isNotEmpty()) {
-                        OutlinedButton(onClick = vm::emptyTrash) {
+                        OutlinedButton(onClick = vm::emptyTrash, modifier = Modifier.pressScale()) {
                             Icon(Icons.Rounded.DeleteForever, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Empty")
+                            Text("Empty", maxLines = 1)
                         }
                     }
                 }
@@ -252,13 +301,27 @@ private fun TrashBinTab(state: SweepUiState, vm: SweepCoreViewModel) {
         }
 
         items(state.trashEntries, key = { it.id }) { entry ->
-            SweepBentoCard {
+            SweepBentoCard(
+                onClick = {
+                    onOpenFileSheet(
+                        FileSheetTarget(
+                            path = entry.trashedPath,
+                            name = entry.displayName,
+                            sizeBytes = entry.sizeBytes,
+                            detail = "${entry.category} (Trashed)",
+                            isDirectory = false
+                        )
+                    )
+                }
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    FileThumbnailBox(path = entry.trashedPath, isDirectory = false, size = 46.dp)
+                    Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(entry.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text(entry.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             "${entry.category} • ${Formatters.formatBytes(entry.sizeBytes)}",
                             style = MaterialTheme.typography.bodySmall,
@@ -266,16 +329,16 @@ private fun TrashBinTab(state: SweepUiState, vm: SweepCoreViewModel) {
                         )
                         Text(
                             entry.originalPath,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MonoDetailStyle,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    FilledTonalButton(onClick = { vm.restoreTrash(entry) }) {
+                    FilledTonalButton(onClick = { vm.restoreTrash(entry) }, modifier = Modifier.pressScale()) {
                         Icon(Icons.Rounded.RestoreFromTrash, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Restore")
+                        Text("Restore", maxLines = 1)
                     }
                 }
             }
@@ -318,7 +381,8 @@ private fun WhitelistTab(state: SweepUiState, vm: SweepCoreViewModel) {
                                 pattern = ""
                                 note = ""
                             }
-                        }
+                        },
+                        modifier = Modifier.pressScale()
                     ) {
                         Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
