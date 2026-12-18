@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestoreFromTrash
+import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
@@ -41,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,12 +50,18 @@ import com.sweepcore.cleaner.core.data.Formatters
 import com.sweepcore.cleaner.core.model.JunkCategory
 import com.sweepcore.cleaner.ui.SweepCoreViewModel
 import com.sweepcore.cleaner.ui.SweepUiState
+import com.sweepcore.cleaner.ui.components.ActionButtonVariant
 import com.sweepcore.cleaner.ui.components.FileActionBottomSheet
 import com.sweepcore.cleaner.ui.components.FileSheetTarget
 import com.sweepcore.cleaner.ui.components.FileThumbnailBox
+import com.sweepcore.cleaner.ui.components.ProgressActionButton
+import com.sweepcore.cleaner.ui.components.SectionHeaderTitle
 import com.sweepcore.cleaner.ui.components.SweepBentoCard
+import com.sweepcore.cleaner.ui.components.SweepIcons
 import com.sweepcore.cleaner.ui.theme.MonoDetailStyle
 import com.sweepcore.cleaner.ui.theme.pressScale
+
+private data class CleanerTabMeta(val label: String, val icon: ImageVector)
 
 @Composable
 fun CleanerScreen(
@@ -61,16 +69,21 @@ fun CleanerScreen(
     vm: SweepCoreViewModel
 ) {
     var activeTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Junk & Corpses", "Trash Bin (${state.trashEntries.size})", "Whitelist (${state.whitelistRules.size})")
+    val tabs = listOf(
+        CleanerTabMeta("Junk & Corpses", SweepIcons.NavCleaner),
+        CleanerTabMeta("Trash (${state.trashEntries.size})", Icons.Rounded.RestoreFromTrash),
+        CleanerTabMeta("Whitelist (${state.whitelistRules.size})", Icons.Rounded.VerifiedUser)
+    )
     var sheetTarget by remember { mutableStateOf<FileSheetTarget?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         PrimaryTabRow(selectedTabIndex = activeTab) {
-            tabs.forEachIndexed { idx, title ->
+            tabs.forEachIndexed { idx, tab ->
                 Tab(
                     selected = activeTab == idx,
                     onClick = { activeTab = idx },
-                    text = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    icon = { Icon(tab.icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    text = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 )
             }
         }
@@ -103,8 +116,8 @@ private fun JunkScannerTab(
         val cat = state.selectedJunkCategory
         if (cat == null) state.junkItems else state.junkItems.filter { it.category == cat }
     }
-    val selectedBytes = filtered.filter { it.selected }.sumOf { it.sizeBytes }
-    val selectedCount = filtered.count { it.selected }
+    val selectedBytes = remember(filtered) { filtered.filter { it.selected }.sumOf { it.sizeBytes } }
+    val selectedCount = remember(filtered) { filtered.count { it.selected } }
 
     Column(modifier = Modifier.fillMaxSize()) {
         LazyRow(
@@ -135,33 +148,30 @@ private fun JunkScannerTab(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            FilledTonalButton(
+            ProgressActionButton(
+                label = "Rescan",
+                runningLabel = "Scanning",
+                isRunning = state.isScanningStorage,
+                progress = state.scanStorageProgress,
                 onClick = vm::scanStorageAndJunk,
-                enabled = !state.isScanningStorage,
-                modifier = Modifier.pressScale()
-            ) {
-                Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(if (state.isScanningStorage) "Scanning..." else "Rescan", maxLines = 1)
-            }
+                icon = Icons.Rounded.Refresh,
+                variant = ActionButtonVariant.TONAL
+            )
             OutlinedButton(onClick = vm::selectSafeJunkOnly, modifier = Modifier.pressScale()) {
                 Text("Select Safe", maxLines = 1)
             }
             Spacer(Modifier.weight(1f))
-            Button(
-                onClick = { vm.cleanSelectedJunk() },
+            ProgressActionButton(
+                label = if (state.config.dryRunMode) "Preview ($selectedCount)"
+                else "Trash (${Formatters.formatBytes(selectedBytes)})",
+                runningLabel = "Cleaning",
+                isRunning = state.isCleaningJunk,
+                progress = state.cleanProgress,
                 enabled = selectedCount > 0,
-                modifier = Modifier.pressScale()
-            ) {
-                Icon(Icons.Rounded.CleaningServices, null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = if (state.config.dryRunMode) "Preview ($selectedCount)"
-                    else "Trash (${Formatters.formatBytes(selectedBytes)})",
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
+                onClick = { vm.cleanSelectedJunk() },
+                icon = Icons.Rounded.CleaningServices,
+                variant = ActionButtonVariant.PRIMARY
+            )
         }
 
         Spacer(Modifier.height(8.dp))
@@ -269,8 +279,11 @@ private fun TrashBinTab(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Safe Grace-Period Trash", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        SectionHeaderTitle(
+                            icon = Icons.Rounded.RestoreFromTrash,
+                            title = "Safe Grace-Period Trash"
+                        )
                         Text(
                             text = "Items stay recoverable for ${state.config.trashRetentionDays} day(s). Tap any item to Open With... or Restore.",
                             style = MaterialTheme.typography.bodySmall,
@@ -300,7 +313,7 @@ private fun TrashBinTab(
             }
         }
 
-        items(state.trashEntries, key = { it.id }) { entry ->
+        items(state.trashEntries, key = { it.id }, contentType = { "trash_item" }) { entry ->
             SweepBentoCard(
                 onClick = {
                     onOpenFileSheet(
@@ -359,7 +372,10 @@ private fun WhitelistTab(state: SweepUiState, vm: SweepCoreViewModel) {
         item {
             SweepBentoCard {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Global Exclusion Rules", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    SectionHeaderTitle(
+                        icon = Icons.Rounded.VerifiedUser,
+                        title = "Global Exclusion Rules"
+                    )
                     OutlinedTextField(
                         value = pattern,
                         onValueChange = { pattern = it },
@@ -392,7 +408,7 @@ private fun WhitelistTab(state: SweepUiState, vm: SweepCoreViewModel) {
             }
         }
 
-        items(state.whitelistRules, key = { it.id }) { rule ->
+        items(state.whitelistRules, key = { it.id }, contentType = { "whitelist_item" }) { rule ->
             SweepBentoCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

@@ -22,11 +22,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoDelete
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +44,9 @@ import com.sweepcore.cleaner.core.model.JunkCategory
 import com.sweepcore.cleaner.core.model.ShizukuState
 import com.sweepcore.cleaner.ui.SweepCoreViewModel
 import com.sweepcore.cleaner.ui.SweepUiState
+import com.sweepcore.cleaner.ui.components.ActionButtonVariant
+import com.sweepcore.cleaner.ui.components.ProgressActionButton
+import com.sweepcore.cleaner.ui.components.SectionHeaderTitle
 import com.sweepcore.cleaner.ui.components.ShizukuStatusPill
 import com.sweepcore.cleaner.ui.components.StorageDonutChart
 import com.sweepcore.cleaner.ui.components.SweepBentoCard
@@ -215,33 +217,25 @@ fun DashboardScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Button(
+                                ProgressActionButton(
+                                    label = "Scan",
+                                    runningLabel = "Scanning",
+                                    isRunning = state.isScanningStorage,
+                                    progress = state.scanStorageProgress,
                                     onClick = vm::scanStorageAndJunk,
-                                    enabled = !state.isScanningStorage,
-                                    modifier = Modifier.pressScale()
-                                ) {
-                                    if (state.isScanningStorage) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(16.dp),
-                                            strokeWidth = 2.dp
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Scanning", maxLines = 1)
-                                    } else {
-                                        Icon(SweepIcons.RadarPulse, null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Scan", maxLines = 1)
-                                    }
-                                }
-                                if (state.junkItems.any { it.selected }) {
-                                    FilledTonalButton(
+                                    icon = SweepIcons.RadarPulse,
+                                    variant = ActionButtonVariant.PRIMARY
+                                )
+                                if (state.junkItems.any { it.selected } || state.isCleaningJunk) {
+                                    ProgressActionButton(
+                                        label = "Clean",
+                                        runningLabel = "Cleaning",
+                                        isRunning = state.isCleaningJunk,
+                                        progress = state.cleanProgress,
                                         onClick = { vm.cleanSelectedJunk() },
-                                        modifier = Modifier.pressScale()
-                                    ) {
-                                        Icon(Icons.Rounded.CleaningServices, null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Clean", maxLines = 1)
-                                    }
+                                        icon = Icons.Rounded.CleaningServices,
+                                        variant = ActionButtonVariant.TONAL
+                                    )
                                 }
                             }
                         }
@@ -273,10 +267,9 @@ fun DashboardScreen(
         }
 
         item {
-            Text(
-                text = "Quick Clean Breakdown",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+            SectionHeaderTitle(
+                icon = SweepIcons.NavCleaner,
+                title = "Quick Clean Breakdown"
             )
         }
 
@@ -328,10 +321,9 @@ fun DashboardScreen(
 
         if (state.scanHistory.isNotEmpty()) {
             item {
-                Text(
-                    text = "Recent Maintenance Log",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                SectionHeaderTitle(
+                    icon = Icons.Rounded.History,
+                    title = "Recent Maintenance Log"
                 )
             }
             items(state.scanHistory.take(4), key = { it.id }) { entry ->

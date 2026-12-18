@@ -33,6 +33,8 @@ import com.sweepcore.cleaner.core.model.StorageOverview
 import com.sweepcore.cleaner.core.model.ThemeMode
 import com.sweepcore.cleaner.core.model.TrashEntry
 import com.sweepcore.cleaner.core.model.WhitelistRule
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -40,13 +42,24 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 data class SweepUiState(
     val isScanningStorage: Boolean = false,
+    val scanStorageProgress: Float? = null,
+    val isCleaningJunk: Boolean = false,
+    val cleanProgress: Float? = null,
     val isScanningMedia: Boolean = false,
+    val mediaScanProgress: Float? = null,
+    val isAnalyzingTree: Boolean = false,
+    val storageTreeProgress: Float? = null,
     val isLoadingApps: Boolean = false,
+    val appsLoadProgress: Float? = null,
+    val isTrimmingCaches: Boolean = false,
+    val trimProgress: Float? = null,
     val isLoadingHealth: Boolean = false,
+    val healthLoadProgress: Float? = null,
     val hasAllFilesAccess: Boolean = false,
     val hasUsageStatsAccess: Boolean = false,
     val shizukuState: ShizukuState = ShizukuState.UNAVAILABLE,
@@ -77,11 +90,13 @@ data class SweepUiState(
     val showWirelessAdbDialog: Boolean = false,
     val canInstallUnknownApps: Boolean = false,
     val isCheckingUpdates: Boolean = false,
+    val updateCheckProgress: Float? = null,
     val updateInfo: AppUpdateInfo? = null,
     val updateStatusMessage: String? = null,
     val downloadProgress: Float? = null,
     val downloadedUpdatePath: String? = null,
     val isScanningApks: Boolean = false,
+    val apkScanProgress: Float? = null,
     val localApks: List<LocalApkInfo> = emptyList(),
     val pickedApk: LocalApkInfo? = null
 )
@@ -96,6 +111,18 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val _messages = MutableSharedFlow<String>()
     val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    private var storageTreeJob: Job? = null
+
+    private fun launchProgressTicker(onTick: (Float) -> Unit): Job = viewModelScope.launch {
+        var p = 0.08f
+        onTick(p)
+        while (isActive && p < 0.92f) {
+            delay(110L)
+            p = (p + (0.94f - p) * 0.14f).coerceAtMost(0.92f)
+            onTick(p)
+        }
+    }
 
     init {
         viewModelScope.launch {
@@ -142,20 +169,31 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun scanStorageAndJunk() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isScanningStorage = true) }
-            val cfg = _uiState.value.config
-            val junk = container.storageScanner.scanAllJunk(cfg)
-            val overview = container.storageScanner.getStorageOverview(junk)
-            _uiState.update {
-                it.copy(
-                    isScanningStorage = false,
-                    junkItems = junk,
-                    storageOverview = overview,
-                    scanHistory = container.db.getScanHistory()
-                )
+            _uiState.update { it.copy(isScanningStorage = true, scanStorageProgress = 0.08f) }
+            val ticker = launchProgressTicker { p -> _uiState.update { it.copy(scanStorageProgress = p) } }
+            try {
+                val cfg = _uiState.value.config
+                val junk = container.storageScanner.scanAllJunk(cfg)
+                _uiState.update { it.copy(scanStorageProgress = 0.86f) }
+                val overview = container.storageScanner.getStorageOverview(junk)
+                ticker.cancel()
+                _uiState.update { it.copy(scanStorageProgress = 1f) }
+                delay(140L)
+                _uiState.update {
+                    it.copy(
+                        isScanningStorage = false,
+                        scanStorageProgress = null,
+                        junkItems = junk,
+                        storageOverview = overview,
+                        scanHistory = container.db.getScanHistory()
+                    )
+                }
+                val totalSize = junk.sumOf { it.sizeBytes }
+                _messages.emit("Found ${junk.size} item(s) (${Formatters.formatBytes(totalSize)})")
+            } finally {
+                ticker.cancel()
+                _uiState.update { it.copy(isScanningStorage = false, scanStorageProgress = null) }
             }
-            val totalSize = junk.sumOf { it.sizeBytes }
-            _messages.emit("Found ${junk.size} item(s) (${Formatters.formatBytes(totalSize)})")
         }
     }
 
@@ -190,30 +228,42 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
                 _messages.emit("No items selected")
                 return@launch
             }
-            val cfg = _uiState.value.config
-            val result = container.storageScanner.cleanItems(
-                items = selected,
-                dryRun = cfg.dryRunMode,
-                moveToTrash = moveToTrash ?: cfg.moveToTrashByDefault,
-                retentionDays = cfg.trashRetentionDays
-            )
-            val remaining = if (result.wasDryRun) {
-                _uiState.value.junkItems
-            } else {
-                val cleanedIds = selected.map { it.id }.toSet()
-                _uiState.value.junkItems.filterNot { it.id in cleanedIds }
-            }
-            val overview = container.storageScanner.getStorageOverview(remaining)
-            _uiState.update {
-                it.copy(
-                    junkItems = remaining,
-                    storageOverview = overview,
-                    trashEntries = container.db.getTrashEntries(),
-                    scanHistory = container.db.getScanHistory()
+            _uiState.update { it.copy(isCleaningJunk = true, cleanProgress = 0.1f) }
+            val ticker = launchProgressTicker { p -> _uiState.update { it.copy(cleanProgress = p) } }
+            try {
+                val cfg = _uiState.value.config
+                val result = container.storageScanner.cleanItems(
+                    items = selected,
+                    dryRun = cfg.dryRunMode,
+                    moveToTrash = moveToTrash ?: cfg.moveToTrashByDefault,
+                    retentionDays = cfg.trashRetentionDays
                 )
+                val remaining = if (result.wasDryRun) {
+                    _uiState.value.junkItems
+                } else {
+                    val cleanedIds = selected.map { it.id }.toSet()
+                    _uiState.value.junkItems.filterNot { it.id in cleanedIds }
+                }
+                val overview = container.storageScanner.getStorageOverview(remaining)
+                ticker.cancel()
+                _uiState.update { it.copy(cleanProgress = 1f) }
+                delay(120L)
+                _uiState.update {
+                    it.copy(
+                        isCleaningJunk = false,
+                        cleanProgress = null,
+                        junkItems = remaining,
+                        storageOverview = overview,
+                        trashEntries = container.db.getTrashEntries(),
+                        scanHistory = container.db.getScanHistory()
+                    )
+                }
+                val prefix = if (result.wasDryRun) "Dry-Run preview" else if (result.movedToTrash) "Moved to Trash" else "Deleted"
+                _messages.emit("$prefix: ${result.itemsAffected} items (${Formatters.formatBytes(result.bytesReclaimed)})")
+            } finally {
+                ticker.cancel()
+                _uiState.update { it.copy(isCleaningJunk = false, cleanProgress = null) }
             }
-            val prefix = if (result.wasDryRun) "Dry-Run preview" else if (result.movedToTrash) "Moved to Trash" else "Deleted"
-            _messages.emit("$prefix: ${result.itemsAffected} items (${Formatters.formatBytes(result.bytesReclaimed)})")
         }
     }
 
@@ -276,16 +326,26 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
     // Media Optimizer & Visual Storage Analyzer
     fun scanMediaIssues() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isScanningMedia = true) }
-            val res = container.mediaOptimizer.scanMediaIssues()
-            _uiState.update {
-                it.copy(
-                    isScanningMedia = false,
-                    duplicateGroups = res.groups,
-                    samplePhotos = res.allPhotos
-                )
+            _uiState.update { it.copy(isScanningMedia = true, mediaScanProgress = 0.08f) }
+            val ticker = launchProgressTicker { p -> _uiState.update { it.copy(mediaScanProgress = p) } }
+            try {
+                val res = container.mediaOptimizer.scanMediaIssues()
+                ticker.cancel()
+                _uiState.update { it.copy(mediaScanProgress = 1f) }
+                delay(120L)
+                _uiState.update {
+                    it.copy(
+                        isScanningMedia = false,
+                        mediaScanProgress = null,
+                        duplicateGroups = res.groups,
+                        samplePhotos = res.allPhotos
+                    )
+                }
+                _messages.emit("Media scan complete: ${res.groups.size} group(s) found")
+            } finally {
+                ticker.cancel()
+                _uiState.update { it.copy(isScanningMedia = false, mediaScanProgress = null) }
             }
-            _messages.emit("Media scan complete: ${res.groups.size} group(s) found")
         }
     }
 
@@ -381,12 +441,39 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun buildStorageTree(path: String? = null) {
-        viewModelScope.launch {
-            val node = container.mediaOptimizer.buildStorageTree(path)
-            _uiState.update { state ->
-                val newStack = if (path == null) listOf(node) else state.storageNavStack + node
-                state.copy(storageRootNode = node, storageNavStack = newStack)
+    fun buildStorageTree(path: String? = null, resetToRoot: Boolean = false) {
+        storageTreeJob?.cancel()
+        storageTreeJob = viewModelScope.launch {
+            val targetPath = when {
+                resetToRoot -> null
+                path != null -> path
+                else -> _uiState.value.storageRootNode?.path
+            }
+            _uiState.update { it.copy(isAnalyzingTree = true, storageTreeProgress = 0.1f) }
+            val ticker = launchProgressTicker { p -> _uiState.update { it.copy(storageTreeProgress = p) } }
+            try {
+                val node = container.mediaOptimizer.buildStorageTree(targetPath)
+                ticker.cancel()
+                _uiState.update { it.copy(storageTreeProgress = 1f) }
+                delay(110L)
+                _uiState.update { state ->
+                    val newStack = when {
+                        targetPath == null -> listOf(node)
+                        state.storageNavStack.lastOrNull()?.path == node.path -> {
+                            state.storageNavStack.dropLast(1) + node
+                        }
+                        else -> state.storageNavStack + node
+                    }
+                    state.copy(
+                        isAnalyzingTree = false,
+                        storageTreeProgress = null,
+                        storageRootNode = node,
+                        storageNavStack = newStack
+                    )
+                }
+            } finally {
+                ticker.cancel()
+                _uiState.update { it.copy(isAnalyzingTree = false, storageTreeProgress = null) }
             }
         }
     }
@@ -407,21 +494,31 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
     // Apps & Debloater
     fun loadAppsAndDebloater(forceRefreshDebloat: Boolean = false) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingApps = true) }
-            val apps = container.appManager.getInstalledApps(
-                includeSystem = _uiState.value.includeSystemApps,
-                sortOption = _uiState.value.appSortOption
-            )
-            _uiState.update {
-                it.copy(
-                    isLoadingApps = false,
-                    installedApps = apps,
-                    debloatLogs = container.db.getDebloatLogs()
+            _uiState.update { it.copy(isLoadingApps = true, appsLoadProgress = 0.1f) }
+            val ticker = launchProgressTicker { p -> _uiState.update { it.copy(appsLoadProgress = p) } }
+            try {
+                val apps = container.appManager.getInstalledApps(
+                    includeSystem = _uiState.value.includeSystemApps,
+                    sortOption = _uiState.value.appSortOption
                 )
-            }
-            if (forceRefreshDebloat || _uiState.value.debloatCatalog.isEmpty()) {
-                val debloat = container.appManager.getDebloatCatalog()
-                _uiState.update { it.copy(debloatCatalog = debloat) }
+                ticker.cancel()
+                _uiState.update { it.copy(appsLoadProgress = 1f) }
+                delay(100L)
+                _uiState.update {
+                    it.copy(
+                        isLoadingApps = false,
+                        appsLoadProgress = null,
+                        installedApps = apps,
+                        debloatLogs = container.db.getDebloatLogs()
+                    )
+                }
+                if (forceRefreshDebloat || _uiState.value.debloatCatalog.isEmpty()) {
+                    val debloat = container.appManager.getDebloatCatalog()
+                    _uiState.update { it.copy(debloatCatalog = debloat) }
+                }
+            } finally {
+                ticker.cancel()
+                _uiState.update { it.copy(isLoadingApps = false, appsLoadProgress = null) }
             }
         }
     }
@@ -455,12 +552,22 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
     fun trimAllCaches() {
         viewModelScope.launch {
             if (_uiState.value.shizukuState == ShizukuState.READY) {
-                val res = container.appManager.trimAllCachesViaShizuku()
-                _messages.emit(
-                    if (res.isSuccess) "System caches trimmed via Shizuku"
-                    else "Shizuku trim failed: ${res.output}"
-                )
-                loadAppsAndDebloater()
+                _uiState.update { it.copy(isTrimmingCaches = true, trimProgress = 0.15f) }
+                val ticker = launchProgressTicker { p -> _uiState.update { it.copy(trimProgress = p) } }
+                try {
+                    val res = container.appManager.trimAllCachesViaShizuku()
+                    ticker.cancel()
+                    _uiState.update { it.copy(trimProgress = 1f) }
+                    delay(120L)
+                    _messages.emit(
+                        if (res.isSuccess) "System caches trimmed via Shizuku"
+                        else "Shizuku trim failed: ${res.output}"
+                    )
+                    loadAppsAndDebloater()
+                } finally {
+                    ticker.cancel()
+                    _uiState.update { it.copy(isTrimmingCaches = false, trimProgress = null) }
+                }
             } else if (_uiState.value.accessibilityConnected) {
                 val topCached = _uiState.value.installedApps
                     .filter { it.cacheSizeBytes > 512 * 1024L }
@@ -529,19 +636,31 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
     // Optimizer & Health
     fun loadHealthAndPrivacy() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingHealth = true) }
-            val battery = container.deviceHealth.getBatteryHealth()
-            val storage = container.deviceHealth.getStorageHealth()
-            val hogs = container.deviceHealth.getBatteryAndDataHogs()
-            val audits = container.deviceHealth.auditSensitivePermissions()
-            _uiState.update {
-                it.copy(
-                    isLoadingHealth = false,
-                    batteryHealth = battery,
-                    storageHealth = storage,
-                    batteryHogs = hogs,
-                    permissionAudits = audits
-                )
+            _uiState.update { it.copy(isLoadingHealth = true, healthLoadProgress = 0.12f) }
+            val ticker = launchProgressTicker { p -> _uiState.update { it.copy(healthLoadProgress = p) } }
+            try {
+                val battery = container.deviceHealth.getBatteryHealth()
+                val storage = container.deviceHealth.getStorageHealth()
+                _uiState.update { it.copy(healthLoadProgress = 0.48f) }
+                val hogs = container.deviceHealth.getBatteryAndDataHogs()
+                _uiState.update { it.copy(healthLoadProgress = 0.78f) }
+                val audits = container.deviceHealth.auditSensitivePermissions()
+                ticker.cancel()
+                _uiState.update { it.copy(healthLoadProgress = 1f) }
+                delay(110L)
+                _uiState.update {
+                    it.copy(
+                        isLoadingHealth = false,
+                        healthLoadProgress = null,
+                        batteryHealth = battery,
+                        storageHealth = storage,
+                        batteryHogs = hogs,
+                        permissionAudits = audits
+                    )
+                }
+            } finally {
+                ticker.cancel()
+                _uiState.update { it.copy(isLoadingHealth = false, healthLoadProgress = null) }
             }
         }
     }
@@ -567,31 +686,43 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun checkForUpdates() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isCheckingUpdates = true, updateStatusMessage = null) }
-            val includePre = _uiState.value.config.includePreReleases
-            container.appUpdater.checkForUpdate(includePre)
-                .onSuccess { info ->
-                    val status = when {
-                        info == null -> "No APK releases found in repository yet."
-                        info.isNewerThanInstalled -> "Update available: ${info.tagName}"
-                        else -> "You are up to date (${info.tagName})"
+            _uiState.update { it.copy(isCheckingUpdates = true, updateCheckProgress = 0.15f, updateStatusMessage = null) }
+            val ticker = launchProgressTicker { p -> _uiState.update { it.copy(updateCheckProgress = p) } }
+            try {
+                val includePre = _uiState.value.config.includePreReleases
+                container.appUpdater.checkForUpdate(includePre)
+                    .onSuccess { info ->
+                        ticker.cancel()
+                        _uiState.update { it.copy(updateCheckProgress = 1f) }
+                        delay(100L)
+                        val status = when {
+                            info == null -> "No APK releases found in repository yet."
+                            info.isNewerThanInstalled -> "Update available: ${info.tagName}"
+                            else -> "You are up to date (${info.tagName})"
+                        }
+                        _uiState.update {
+                            it.copy(
+                                isCheckingUpdates = false,
+                                updateCheckProgress = null,
+                                updateInfo = info,
+                                updateStatusMessage = status
+                            )
+                        }
                     }
-                    _uiState.update {
-                        it.copy(
-                            isCheckingUpdates = false,
-                            updateInfo = info,
-                            updateStatusMessage = status
-                        )
+                    .onFailure { err ->
+                        ticker.cancel()
+                        _uiState.update {
+                            it.copy(
+                                isCheckingUpdates = false,
+                                updateCheckProgress = null,
+                                updateStatusMessage = "Update check failed: ${err.message}"
+                            )
+                        }
                     }
-                }
-                .onFailure { err ->
-                    _uiState.update {
-                        it.copy(
-                            isCheckingUpdates = false,
-                            updateStatusMessage = "Update check failed: ${err.message}"
-                        )
-                    }
-                }
+            } finally {
+                ticker.cancel()
+                _uiState.update { it.copy(isCheckingUpdates = false, updateCheckProgress = null) }
+            }
         }
     }
 
@@ -624,9 +755,35 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun scanLocalApks() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isScanningApks = true) }
-            val apks = container.appUpdater.scanLocalApks()
-            _uiState.update { it.copy(isScanningApks = false, localApks = apks) }
+            _uiState.update { it.copy(isScanningApks = true, apkScanProgress = 0.15f) }
+            val ticker = launchProgressTicker { p -> _uiState.update { it.copy(apkScanProgress = p) } }
+            try {
+                val apks = container.appUpdater.scanLocalApks()
+                ticker.cancel()
+                _uiState.update { it.copy(apkScanProgress = 1f) }
+                delay(100L)
+                _uiState.update { it.copy(isScanningApks = false, apkScanProgress = null, localApks = apks) }
+            } finally {
+                ticker.cancel()
+                _uiState.update { it.copy(isScanningApks = false, apkScanProgress = null) }
+            }
+        }
+    }
+
+    fun deleteLocalApk(apk: LocalApkInfo) {
+        viewModelScope.launch {
+            val ok = container.appUpdater.deleteLocalApk(apk.path)
+            if (ok) {
+                _uiState.update { state ->
+                    state.copy(
+                        localApks = state.localApks.filterNot { it.path == apk.path },
+                        pickedApk = if (state.pickedApk?.path == apk.path) null else state.pickedApk
+                    )
+                }
+                _messages.emit("Deleted ${apk.fileName}")
+            } else {
+                _messages.emit("Could not delete ${apk.fileName} (check storage access)")
+            }
         }
     }
 

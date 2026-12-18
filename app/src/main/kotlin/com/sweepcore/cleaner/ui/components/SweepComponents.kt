@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -25,6 +27,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,7 +42,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -278,9 +285,158 @@ fun StorageDonutChart(
     }
 }
 
+enum class ActionButtonVariant {
+    PRIMARY,
+    TONAL,
+    OUTLINED
+}
+
+/**
+ * Action button displaying an animated inline progress bar fill & live percentage while running.
+ */
+@Composable
+fun ProgressActionButton(
+    label: String,
+    runningLabel: String,
+    isRunning: Boolean,
+    progress: Float?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    icon: ImageVector? = null,
+    variant: ActionButtonVariant = ActionButtonVariant.PRIMARY
+) {
+    val targetProgress = when {
+        !isRunning -> 0f
+        progress != null -> progress.coerceIn(0.05f, 1f)
+        else -> 0.55f
+    }
+    val animProgress by animateFloatAsState(
+        targetValue = targetProgress,
+        animationSpec = tween(durationMillis = SweepMotion.DURATION_UI_FAST_MS, easing = SweepMotion.EaseOutStrong),
+        label = "btnProgress"
+    )
+
+    val containerColor = when (variant) {
+        ActionButtonVariant.PRIMARY -> MaterialTheme.colorScheme.primary
+        ActionButtonVariant.TONAL -> MaterialTheme.colorScheme.secondaryContainer
+        ActionButtonVariant.OUTLINED -> Color.Transparent
+    }
+    val contentColor = when (variant) {
+        ActionButtonVariant.PRIMARY -> MaterialTheme.colorScheme.onPrimary
+        ActionButtonVariant.TONAL -> MaterialTheme.colorScheme.onSecondaryContainer
+        ActionButtonVariant.OUTLINED -> MaterialTheme.colorScheme.primary
+    }
+    val fillOverlayColor = when (variant) {
+        ActionButtonVariant.PRIMARY -> Color.White.copy(alpha = 0.22f)
+        ActionButtonVariant.TONAL -> MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+        ActionButtonVariant.OUTLINED -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+    }
+    val borderStroke = if (variant == ActionButtonVariant.OUTLINED) {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
+    } else null
+
+    val isEnabled = enabled && !isRunning
+    val effectiveAlpha = if (enabled || isRunning) 1f else 0.45f
+
+    Surface(
+        modifier = modifier
+            .defaultMinSize(minWidth = 88.dp, minHeight = 40.dp)
+            .clip(RoundedCornerShape(50))
+            .clickable(enabled = isEnabled, onClick = onClick),
+        shape = RoundedCornerShape(50),
+        color = containerColor.copy(alpha = if (containerColor == Color.Transparent) 0f else effectiveAlpha),
+        border = borderStroke
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (isRunning) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .graphicsLayer {
+                            scaleX = animProgress
+                            transformOrigin = TransformOrigin(0f, 0.5f)
+                        }
+                        .background(fillOverlayColor)
+                )
+            }
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                if (isRunning) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(15.dp),
+                        strokeWidth = 2.dp,
+                        color = contentColor
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    val pct = (animProgress * 100).toInt().coerceIn(1, 100)
+                    Text(
+                        text = "$runningLabel $pct%",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = contentColor,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                } else {
+                    if (icon != null) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = contentColor.copy(alpha = effectiveAlpha),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = contentColor.copy(alpha = effectiveAlpha),
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SectionHeaderTitle(
+    icon: ImageVector,
+    title: String,
+    modifier: Modifier = Modifier,
+    tint: Color = MaterialTheme.colorScheme.primary
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(7.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
 @Composable
 fun StorageTreemap(
     nodes: List<StorageNode>,
+    hasAnalyzed: Boolean,
     onNodeClick: (StorageNode) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -300,7 +456,12 @@ fun StorageTreemap(
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center
         ) {
-            Text("Tap 'Analyze' to render interactive treemap", style = MaterialTheme.typography.bodySmall)
+            Text(
+                text = if (hasAnalyzed) "No non-empty files in this folder"
+                else "Tap 'Analyze' to render interactive treemap",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         return
     }
@@ -319,7 +480,7 @@ fun StorageTreemap(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(firstWeight.coerceIn(0.35f, 0.72f)),
+                .weight(if (secondHalf.isEmpty()) 1f else firstWeight.coerceIn(0.35f, 0.72f)),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             val rowSum = firstHalf.sumOf { it.sizeBytes }.coerceAtLeast(1L)
@@ -331,7 +492,7 @@ fun StorageTreemap(
                     onClick = { onNodeClick(node) },
                     modifier = Modifier
                         .weight(w)
-                        .height(190.dp)
+                        .fillMaxHeight()
                 )
             }
         }
@@ -351,7 +512,7 @@ fun StorageTreemap(
                         onClick = { onNodeClick(node) },
                         modifier = Modifier
                             .weight(w)
-                            .height(190.dp)
+                            .fillMaxHeight()
                     )
                 }
             }

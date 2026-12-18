@@ -18,13 +18,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.ContentPasteOff
+import androidx.compose.material.icons.rounded.DataUsage
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -43,6 +44,9 @@ import androidx.compose.ui.unit.dp
 import com.sweepcore.cleaner.core.data.Formatters
 import com.sweepcore.cleaner.ui.SweepCoreViewModel
 import com.sweepcore.cleaner.ui.SweepUiState
+import com.sweepcore.cleaner.ui.components.ActionButtonVariant
+import com.sweepcore.cleaner.ui.components.ProgressActionButton
+import com.sweepcore.cleaner.ui.components.SectionHeaderTitle
 import com.sweepcore.cleaner.ui.components.SweepBentoCard
 import com.sweepcore.cleaner.ui.components.SweepIcons
 import com.sweepcore.cleaner.ui.theme.StatusDanger
@@ -83,11 +87,15 @@ fun OptimizerScreen(
                 }
                 Spacer(Modifier.width(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    FilledTonalButton(onClick = vm::loadHealthAndPrivacy, modifier = Modifier.pressScale()) {
-                        Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Refresh", maxLines = 1, softWrap = false)
-                    }
+                    ProgressActionButton(
+                        label = "Refresh",
+                        runningLabel = "Syncing",
+                        isRunning = state.isLoadingHealth,
+                        progress = state.healthLoadProgress,
+                        onClick = vm::loadHealthAndPrivacy,
+                        icon = Icons.Rounded.Refresh,
+                        variant = ActionButtonVariant.TONAL
+                    )
                     IconButton(onClick = onOpenSettings, modifier = Modifier.pressScale()) {
                         Icon(SweepIcons.SettingsGear, contentDescription = "Settings")
                     }
@@ -157,7 +165,10 @@ fun OptimizerScreen(
         item {
             SweepBentoCard {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Quick Privacy Hygiene", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    SectionHeaderTitle(
+                        icon = Icons.Rounded.Security,
+                        title = "Quick Privacy Hygiene"
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = vm::clearClipboard) {
                             Icon(Icons.Rounded.ContentPasteOff, null, modifier = Modifier.size(16.dp))
@@ -232,7 +243,10 @@ fun OptimizerScreen(
         // Battery & Data Hogs
         if (state.batteryHogs.isNotEmpty()) {
             item {
-                Text("Top Foreground & Data Consumers (7d)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                SectionHeaderTitle(
+                    icon = Icons.Rounded.DataUsage,
+                    title = "Top Foreground & Data Consumers (7d)"
+                )
             }
             items(state.batteryHogs.take(10), key = { it.packageName }) { hog ->
                 SweepBentoCard(onClick = { vm.openAppSettings(hog.packageName) }) {

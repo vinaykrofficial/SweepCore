@@ -62,6 +62,14 @@ class AppUpdateInstallerRepository(
         }
     }
 
+    suspend fun deleteLocalApk(path: String): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val file = File(path)
+            if (!file.exists()) return@runCatching true
+            file.delete()
+        }.getOrDefault(false)
+    }
+
     suspend fun checkForUpdate(includePreReleases: Boolean): Result<AppUpdateInfo?> =
         withContext(Dispatchers.IO) {
             runCatching {

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -16,14 +15,11 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessibilityNew
-import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -42,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -51,10 +48,15 @@ import com.sweepcore.cleaner.core.model.DebloatRisk
 import com.sweepcore.cleaner.core.model.ShizukuState
 import com.sweepcore.cleaner.ui.SweepCoreViewModel
 import com.sweepcore.cleaner.ui.SweepUiState
+import com.sweepcore.cleaner.ui.components.ActionButtonVariant
+import com.sweepcore.cleaner.ui.components.ProgressActionButton
 import com.sweepcore.cleaner.ui.components.RiskBadge
+import com.sweepcore.cleaner.ui.components.SectionHeaderTitle
 import com.sweepcore.cleaner.ui.components.SweepBentoCard
 import com.sweepcore.cleaner.ui.components.SweepIcons
 import com.sweepcore.cleaner.ui.theme.pressScale
+
+private data class AppsTabMeta(val label: String, val icon: ImageVector)
 
 @Composable
 fun AppsScreen(
@@ -62,7 +64,11 @@ fun AppsScreen(
     vm: SweepCoreViewModel
 ) {
     var activeTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("App Control", "Debloater (UAD)", "Restore (${state.debloatLogs.size})")
+    val tabs = listOf(
+        AppsTabMeta("App Control", SweepIcons.NavApps),
+        AppsTabMeta("Debloater", SweepIcons.ShizukuBolt),
+        AppsTabMeta("Restore (${state.debloatLogs.size})", Icons.Rounded.Restore)
+    )
 
     LaunchedEffect(Unit) {
         if (state.installedApps.isEmpty() && !state.isLoadingApps) {
@@ -72,11 +78,12 @@ fun AppsScreen(
 
     Column(modifier = Modifier.fillMaxSize()) {
         PrimaryTabRow(selectedTabIndex = activeTab) {
-            tabs.forEachIndexed { idx, title ->
+            tabs.forEachIndexed { idx, tab ->
                 Tab(
                     selected = activeTab == idx,
                     onClick = { activeTab = idx },
-                    text = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    icon = { Icon(tab.icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    text = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 )
             }
         }
@@ -100,7 +107,10 @@ private fun AppControlTab(state: SweepUiState, vm: SweepCoreViewModel) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Deep Cache Cleaner", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        SectionHeaderTitle(
+                            icon = SweepIcons.ShizukuBolt,
+                            title = "Deep Cache Cleaner"
+                        )
                         Text(
                             text = when {
                                 state.shizukuState == ShizukuState.READY -> "Shizuku active — instant system-wide cache trim"
@@ -111,21 +121,26 @@ private fun AppControlTab(state: SweepUiState, vm: SweepCoreViewModel) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Button(onClick = vm::trimAllCaches, modifier = Modifier.pressScale()) {
-                        Icon(SweepIcons.ShizukuBolt, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Trim", maxLines = 1)
-                    }
+                    Spacer(Modifier.width(8.dp))
+                    ProgressActionButton(
+                        label = "Trim",
+                        runningLabel = "Trimming",
+                        isRunning = state.isTrimmingCaches,
+                        progress = state.trimProgress,
+                        onClick = vm::trimAllCaches,
+                        icon = SweepIcons.ShizukuBolt,
+                        variant = ActionButtonVariant.PRIMARY
+                    )
                 }
                 if (state.shizukuState != ShizukuState.READY && !state.accessibilityConnected) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { vm.toggleWirelessAdbDialog(true) }) {
-                            Text("Setup Shizuku / ADB")
+                            Text("Setup Shizuku / ADB", maxLines = 1)
                         }
                         OutlinedButton(onClick = vm::openAccessibilitySettings) {
                             Icon(Icons.Rounded.AccessibilityNew, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Accessibility")
+                            Text("Accessibility", maxLines = 1)
                         }
                     }
                 }
@@ -147,15 +162,15 @@ private fun AppControlTab(state: SweepUiState, vm: SweepCoreViewModel) {
                     onCheckedChange = vm::setIncludeSystemApps
                 )
             }
-            FilledTonalButton(onClick = vm::loadAppsAndDebloater, enabled = !state.isLoadingApps) {
-                if (state.isLoadingApps) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                } else {
-                    Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Refresh")
-                }
-            }
+            ProgressActionButton(
+                label = "Refresh",
+                runningLabel = "Loading",
+                isRunning = state.isLoadingApps,
+                progress = state.appsLoadProgress,
+                onClick = { vm.loadAppsAndDebloater() },
+                icon = Icons.Rounded.Refresh,
+                variant = ActionButtonVariant.TONAL
+            )
         }
 
         LazyRow(
@@ -212,16 +227,16 @@ private fun AppControlTab(state: SweepUiState, vm: SweepCoreViewModel) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = { vm.exportApk(app) }) {
+                            OutlinedButton(onClick = { vm.exportApk(app) }, modifier = Modifier.pressScale()) {
                                 Icon(Icons.Rounded.Download, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Export APK")
+                                Text("Export APK", maxLines = 1)
                             }
                             if (!app.isSystemApp) {
-                                OutlinedButton(onClick = { vm.uninstallUserApp(app.packageName) }) {
+                                OutlinedButton(onClick = { vm.uninstallUserApp(app.packageName) }, modifier = Modifier.pressScale()) {
                                     Icon(Icons.Rounded.DeleteOutline, null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Uninstall")
+                                    Text("Uninstall", maxLines = 1)
                                 }
                             }
                         }
@@ -313,18 +328,18 @@ private fun DebloaterTab(state: SweepUiState, vm: SweepCoreViewModel) {
                                 FilledTonalButton(
                                     onClick = { vm.uninstallOrDisableBloat(item, uninstall = false) }
                                 ) {
-                                    Text("Disable")
+                                    Text("Disable", maxLines = 1)
                                 }
                                 OutlinedButton(
                                     onClick = { vm.uninstallOrDisableBloat(item, uninstall = true) }
                                 ) {
-                                    Text("Uninstall (User 0)")
+                                    Text("Uninstall (User 0)", maxLines = 1)
                                 }
                             } else {
                                 FilledTonalButton(onClick = { vm.restoreBloat(item.packageName) }) {
                                     Icon(Icons.Rounded.Restore, null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Restore")
+                                    Text("Restore", maxLines = 1)
                                 }
                             }
                         }
@@ -353,7 +368,7 @@ private fun RestoreRemovedTab(state: SweepUiState, vm: SweepCoreViewModel) {
                 }
             }
         }
-        items(state.debloatLogs, key = { it.id }) { log ->
+        items(state.debloatLogs, key = { it.id }, contentType = { "debloat_log" }) { log ->
             SweepBentoCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -371,7 +386,7 @@ private fun RestoreRemovedTab(state: SweepUiState, vm: SweepCoreViewModel) {
                     FilledTonalButton(onClick = { vm.restoreBloat(log.packageName) }) {
                         Icon(Icons.Rounded.Restore, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Restore")
+                        Text("Restore", maxLines = 1)
                     }
                 }
             }

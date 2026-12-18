@@ -19,7 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Android
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.InstallMobile
@@ -29,7 +29,7 @@ import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -58,8 +58,12 @@ import com.sweepcore.cleaner.core.model.ShizukuState
 import com.sweepcore.cleaner.core.model.ThemeMode
 import com.sweepcore.cleaner.ui.SweepCoreViewModel
 import com.sweepcore.cleaner.ui.SweepUiState
+import com.sweepcore.cleaner.ui.components.ActionButtonVariant
+import com.sweepcore.cleaner.ui.components.ProgressActionButton
+import com.sweepcore.cleaner.ui.components.SectionHeaderTitle
 import com.sweepcore.cleaner.ui.components.SweepBentoCard
 import com.sweepcore.cleaner.ui.components.SweepIcons
+import com.sweepcore.cleaner.ui.theme.StatusDanger
 import com.sweepcore.cleaner.ui.theme.StatusHealthy
 import com.sweepcore.cleaner.ui.theme.StatusWarning
 import com.sweepcore.cleaner.ui.theme.pressScale
@@ -166,20 +170,15 @@ fun SettingsScreen(
                                     )
                                 }
                             }
-                            Button(
+                            ProgressActionButton(
+                                label = "Check",
+                                runningLabel = "Checking",
+                                isRunning = state.isCheckingUpdates,
+                                progress = state.updateCheckProgress,
                                 onClick = vm::checkForUpdates,
-                                enabled = !state.isCheckingUpdates
-                            ) {
-                                if (state.isCheckingUpdates) {
-                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Checking", maxLines = 1)
-                                } else {
-                                    Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Check", maxLines = 1)
-                                }
-                            }
+                                icon = Icons.Rounded.Refresh,
+                                variant = ActionButtonVariant.PRIMARY
+                            )
                         }
 
                         Row(
@@ -350,18 +349,23 @@ fun SettingsScreen(
                                 Spacer(Modifier.width(6.dp))
                                 Text("Pick APK File", maxLines = 1)
                             }
-                            FilledTonalButton(onClick = vm::scanLocalApks, enabled = !state.isScanningApks) {
-                                Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(if (state.isScanningApks) "Scanning..." else "Scan Downloads", maxLines = 1)
-                            }
+                            ProgressActionButton(
+                                label = "Scan Downloads",
+                                runningLabel = "Scanning",
+                                isRunning = state.isScanningApks,
+                                progress = state.apkScanProgress,
+                                onClick = vm::scanLocalApks,
+                                icon = Icons.Rounded.Refresh,
+                                variant = ActionButtonVariant.TONAL
+                            )
                         }
 
                         state.pickedApk?.let { picked ->
                             LocalApkCard(
                                 apk = picked,
                                 shizukuReady = state.shizukuState == ShizukuState.READY,
-                                onInstall = { useShizuku -> vm.installLocalApk(picked.path, useShizuku) }
+                                onInstall = { useShizuku -> vm.installLocalApk(picked.path, useShizuku) },
+                                onDelete = { vm.deleteLocalApk(picked) }
                             )
                         }
                     }
@@ -370,18 +374,18 @@ fun SettingsScreen(
 
             if (state.localApks.isNotEmpty()) {
                 item {
-                    Text(
-                        "Detected Local APKs (${state.localApks.size})",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
+                    SectionHeaderTitle(
+                        icon = SweepIcons.ApkCube,
+                        title = "Detected Local APKs (${state.localApks.size})"
                     )
                 }
-                items(state.localApks.take(15), key = { it.path }) { apk ->
+                items(state.localApks.take(15), key = { it.path }, contentType = { "local_apk" }) { apk ->
                     SweepBentoCard {
                         LocalApkCard(
                             apk = apk,
                             shizukuReady = state.shizukuState == ShizukuState.READY,
-                            onInstall = { useShizuku -> vm.installLocalApk(apk.path, useShizuku) }
+                            onInstall = { useShizuku -> vm.installLocalApk(apk.path, useShizuku) },
+                            onDelete = { vm.deleteLocalApk(apk) }
                         )
                     }
                 }
@@ -467,7 +471,8 @@ fun SettingsScreen(
 private fun LocalApkCard(
     apk: LocalApkInfo,
     shizukuReady: Boolean,
-    onInstall: (Boolean) -> Unit
+    onInstall: (Boolean) -> Unit,
+    onDelete: () -> Unit
 ) {
     val statusBadge = when {
         apk.installedVersionCode == null -> "Not Installed"
@@ -517,6 +522,14 @@ private fun LocalApkCard(
                 OutlinedButton(onClick = { onInstall(true) }) {
                     Text("Shizuku Install", maxLines = 1)
                 }
+            }
+            OutlinedButton(
+                onClick = onDelete,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = StatusDanger)
+            ) {
+                Icon(Icons.Rounded.DeleteOutline, null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Delete", maxLines = 1)
             }
         }
     }

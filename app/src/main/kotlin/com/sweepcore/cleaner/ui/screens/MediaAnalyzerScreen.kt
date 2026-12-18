@@ -3,6 +3,8 @@ package com.sweepcore.cleaner.ui.screens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,9 +21,9 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Compress
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,20 +42,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sweepcore.cleaner.core.data.Formatters
 import com.sweepcore.cleaner.ui.SweepCoreViewModel
 import com.sweepcore.cleaner.ui.SweepUiState
+import com.sweepcore.cleaner.ui.components.ActionButtonVariant
 import com.sweepcore.cleaner.ui.components.FileActionBottomSheet
 import com.sweepcore.cleaner.ui.components.FileSheetTarget
 import com.sweepcore.cleaner.ui.components.FileThumbnailBox
+import com.sweepcore.cleaner.ui.components.ProgressActionButton
+import com.sweepcore.cleaner.ui.components.SectionHeaderTitle
 import com.sweepcore.cleaner.ui.components.StorageTreemap
 import com.sweepcore.cleaner.ui.components.SweepBentoCard
 import com.sweepcore.cleaner.ui.components.SweepIcons
 import com.sweepcore.cleaner.ui.theme.pressScale
 import kotlin.math.roundToInt
+
+private data class MediaTabMeta(val label: String, val icon: ImageVector)
 
 @Composable
 fun MediaAnalyzerScreen(
@@ -61,16 +69,21 @@ fun MediaAnalyzerScreen(
     vm: SweepCoreViewModel
 ) {
     var activeTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Duplicates", "Compressor", "Visual Map")
+    val tabs = listOf(
+        MediaTabMeta("Duplicates", SweepIcons.NavMedia),
+        MediaTabMeta("Compressor", Icons.Rounded.Compress),
+        MediaTabMeta("Visual Map", SweepIcons.TreemapGrid)
+    )
     var sheetTarget by remember { mutableStateOf<FileSheetTarget?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         PrimaryTabRow(selectedTabIndex = activeTab) {
-            tabs.forEachIndexed { idx, title ->
+            tabs.forEachIndexed { idx, tab ->
                 Tab(
                     selected = activeTab == idx,
                     onClick = { activeTab = idx },
-                    text = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    icon = { Icon(tab.icon, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    text = { Text(tab.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 )
             }
         }
@@ -93,14 +106,19 @@ fun MediaAnalyzerScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MediaDuplicatesTab(
     state: SweepUiState,
     vm: SweepCoreViewModel,
     onOpenFileSheet: (FileSheetTarget) -> Unit
 ) {
-    val selectedBytes = state.duplicateGroups.flatMap { it.items }.filter { it.selectedForRemoval }.sumOf { it.sizeBytes }
-    val selectedCount = state.duplicateGroups.flatMap { it.items }.count { it.selectedForRemoval }
+    val selectedBytes = remember(state.duplicateGroups) {
+        state.duplicateGroups.flatMap { it.items }.filter { it.selectedForRemoval }.sumOf { it.sizeBytes }
+    }
+    val selectedCount = remember(state.duplicateGroups) {
+        state.duplicateGroups.flatMap { it.items }.count { it.selectedForRemoval }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -110,45 +128,45 @@ private fun MediaDuplicatesTab(
         item {
             SweepBentoCard {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "On-Device Duplicate, Burst, Blur & Dark Photo Finder",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
+                    SectionHeaderTitle(
+                        icon = SweepIcons.NavMedia,
+                        title = "Duplicate, Burst, Blur & Dark Finder"
                     )
                     Text(
                         "SHA-256 exact duplicates, dHash bursts, Laplacian blur, and luminance scoring. Tap any thumbnail or filename to Open With...",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ProgressActionButton(
+                            label = "Scan Photos & Videos",
+                            runningLabel = "Analyzing",
+                            isRunning = state.isScanningMedia,
+                            progress = state.mediaScanProgress,
                             onClick = vm::scanMediaIssues,
-                            enabled = !state.isScanningMedia,
-                            modifier = Modifier.pressScale()
-                        ) {
-                            if (state.isScanningMedia) {
-                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                                Spacer(Modifier.width(6.dp))
-                                Text("Analyzing...", maxLines = 1)
-                            } else {
-                                Icon(SweepIcons.NavMedia, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Scan Photos & Videos", maxLines = 1)
-                            }
-                        }
+                            icon = SweepIcons.NavMedia,
+                            variant = ActionButtonVariant.PRIMARY
+                        )
                         if (selectedCount > 0) {
-                            FilledTonalButton(onClick = vm::cleanSelectedMedia, modifier = Modifier.pressScale()) {
-                                Icon(Icons.Rounded.CleaningServices, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Trash $selectedCount (${Formatters.formatBytes(selectedBytes)})", maxLines = 1)
-                            }
+                            ProgressActionButton(
+                                label = "Trash $selectedCount (${Formatters.formatBytes(selectedBytes)})",
+                                runningLabel = "Cleaning",
+                                isRunning = state.isCleaningJunk,
+                                progress = state.cleanProgress,
+                                onClick = vm::cleanSelectedMedia,
+                                icon = Icons.Rounded.CleaningServices,
+                                variant = ActionButtonVariant.TONAL
+                            )
                         }
                     }
                 }
             }
         }
 
-        items(state.duplicateGroups, key = { it.groupId }) { group ->
+        items(state.duplicateGroups, key = { it.groupId }, contentType = { "dup_group" }) { group ->
             SweepBentoCard {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -224,7 +242,10 @@ private fun MediaCompressorTab(
         item {
             SweepBentoCard {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Photo Compressor & EXIF Stripper", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    SectionHeaderTitle(
+                        icon = Icons.Rounded.Compress,
+                        title = "Photo Compressor & EXIF Stripper"
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -243,9 +264,15 @@ private fun MediaCompressorTab(
                         valueRange = 35f..95f
                     )
                     if (state.samplePhotos.isEmpty()) {
-                        FilledTonalButton(onClick = vm::scanMediaIssues, modifier = Modifier.pressScale()) {
-                            Text("Load Device Photos")
-                        }
+                        ProgressActionButton(
+                            label = "Load Device Photos",
+                            runningLabel = "Loading",
+                            isRunning = state.isScanningMedia,
+                            progress = state.mediaScanProgress,
+                            onClick = vm::scanMediaIssues,
+                            icon = SweepIcons.NavMedia,
+                            variant = ActionButtonVariant.TONAL
+                        )
                     }
                 }
             }
@@ -303,7 +330,7 @@ private fun MediaCompressorTab(
             }
         }
 
-        items(state.samplePhotos.take(25), key = { it.id }) { photo ->
+        items(state.samplePhotos.take(25), key = { it.id }, contentType = { "compress_photo" }) { photo ->
             SweepBentoCard(onClick = { vm.previewCompression(photo) }) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -337,6 +364,7 @@ private fun MediaCompressorTab(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun VisualStorageMapTab(
     state: SweepUiState,
@@ -353,24 +381,33 @@ private fun VisualStorageMapTab(
         item {
             SweepBentoCard {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    SectionHeaderTitle(
+                        icon = SweepIcons.TreemapGrid,
+                        title = "Interactive Storage Treemap"
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Interactive Storage Treemap", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            if (state.storageNavStack.size > 1) {
-                                OutlinedButton(onClick = { vm.popStorageTree() }, modifier = Modifier.pressScale()) {
-                                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Up")
-                                }
-                            }
-                            FilledTonalButton(onClick = { vm.buildStorageTree(null) }, modifier = Modifier.pressScale()) {
-                                Icon(SweepIcons.TreemapGrid, null, modifier = Modifier.size(16.dp))
+                        ProgressActionButton(
+                            label = if (current != null) "Re-analyze" else "Analyze",
+                            runningLabel = "Analyzing",
+                            isRunning = state.isAnalyzingTree,
+                            progress = state.storageTreeProgress,
+                            onClick = { vm.buildStorageTree() },
+                            icon = SweepIcons.TreemapGrid,
+                            variant = ActionButtonVariant.TONAL
+                        )
+                        if (state.storageNavStack.size > 1) {
+                            OutlinedButton(onClick = { vm.popStorageTree() }) {
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Analyze")
+                                Text("Up", maxLines = 1)
+                            }
+                            OutlinedButton(onClick = { vm.buildStorageTree(resetToRoot = true) }) {
+                                Icon(Icons.Rounded.Home, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("Root", maxLines = 1)
                             }
                         }
                     }
@@ -383,6 +420,7 @@ private fun VisualStorageMapTab(
                     }
                     StorageTreemap(
                         nodes = current?.children ?: emptyList(),
+                        hasAnalyzed = current != null,
                         onNodeClick = { node ->
                             if (node.isDirectory) {
                                 vm.buildStorageTree(node.path)
