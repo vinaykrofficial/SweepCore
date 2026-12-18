@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sweepcore.cleaner.core.data.Formatters
 import com.sweepcore.cleaner.core.model.JunkCategory
@@ -184,79 +185,87 @@ fun DashboardScreen(
                 else -> StatusWarning
             }
             SweepBentoCard {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.weight(1f)
+                        Surface(
+                            color = scoreColor.copy(alpha = 0.14f),
+                            shape = CircleShape,
+                            modifier = Modifier.size(58.dp)
                         ) {
-                            Surface(
-                                color = scoreColor.copy(alpha = 0.14f),
-                                shape = CircleShape,
-                                modifier = Modifier.size(56.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = "$scoreVal",
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = scoreColor
-                                    )
-                                }
-                            }
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(
-                                        text = "Phone Health",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Surface(
-                                        color = scoreColor.copy(alpha = 0.15f),
-                                        shape = RoundedCornerShape(6.dp)
-                                    ) {
-                                        Text(
-                                            text = score?.gradeLabel ?: "Optimal",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = scoreColor,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
+                            Box(contentAlignment = Alignment.Center) {
                                 Text(
-                                    text = score?.summary ?: "Tap Optimize to run full storage, security & startup check",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = "$scoreVal",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = scoreColor,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
-                        Spacer(Modifier.width(8.dp))
-                        ProgressActionButton(
-                            label = "Optimize",
-                            runningLabel = "Optimizing",
-                            isRunning = state.isOptimizingAll,
-                            progress = state.optimizeProgress,
-                            icon = Icons.Rounded.AutoFixHigh,
-                            onClick = vm::runOneTapOptimize
-                        )
-                    }
-                    if (score != null) {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            ScorePillChip("Storage", score.storageScore)
-                            ScorePillChip("Security", score.securityScore)
-                            ScorePillChip("Startup", score.startupScore)
-                            ScorePillChip("Payment", score.paymentScore)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "Phone Health",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.align(Alignment.CenterVertically)
+                                )
+                                Surface(
+                                    color = scoreColor.copy(alpha = 0.15f),
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier.align(Alignment.CenterVertically)
+                                ) {
+                                    Text(
+                                        text = score?.gradeLabel ?: "Optimal",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = scoreColor,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = score?.summary ?: "Tap Optimize to run full storage, security & startup check",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
+                    if (score != null) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ScorePillChip("Storage", score.storageScore, Modifier.weight(1f))
+                            ScorePillChip("Security", score.securityScore, Modifier.weight(1f))
+                            ScorePillChip("Startup", score.startupScore, Modifier.weight(1f))
+                            ScorePillChip("Payment", score.paymentScore, Modifier.weight(1f))
+                        }
+                    }
+                    ProgressActionButton(
+                        label = "Optimize",
+                        runningLabel = "Optimizing",
+                        isRunning = state.isOptimizingAll,
+                        progress = state.optimizeProgress,
+                        icon = Icons.Rounded.AutoFixHigh,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = vm::runOneTapOptimize
+                    )
                 }
             }
         }
@@ -285,9 +294,11 @@ fun DashboardScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "${Formatters.formatBytes(overview?.usedBytes ?: 0L)} of ${Formatters.formatBytes(overview?.totalBytes ?: 0L)}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = "${Formatters.formatBytes(overview?.usedBytes ?: 0L)} / ${Formatters.formatBytes(overview?.totalBytes ?: 0L)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             if (state.junkItems.isNotEmpty()) {
                                 Surface(
@@ -449,7 +460,7 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun ScorePillChip(label: String, value: Int) {
+private fun ScorePillChip(label: String, value: Int, modifier: Modifier = Modifier) {
     val color = when {
         value >= 88 -> StatusHealthy
         value >= 70 -> StatusInfo
@@ -457,14 +468,30 @@ private fun ScorePillChip(label: String, value: Int) {
     }
     Surface(
         color = color.copy(alpha = 0.12f),
-        shape = RoundedCornerShape(8.dp)
+        shape = RoundedCornerShape(10.dp),
+        modifier = modifier
     ) {
-        Text(
-            text = "$label $value",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = color,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-        )
+        Column(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(1.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "$value",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = color,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
     }
 }
