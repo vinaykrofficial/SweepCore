@@ -42,8 +42,6 @@ com.sweepcore.cleaner
    - UAD-ng system package disable/uninstall-for-user (`pm disable-user`, `pm uninstall -k --user 0`) and 1-tap restore (`cmd package install-existing`, `pm enable`)
 3. **Accessibility Fallback (`CacheCleanerAccessibilityService`):** When Shizuku is inactive and the user explicitly launches a batch cache clean, safely automates navigating App Info -> Storage -> Clear cache (never Clear data).
 
-## 4. Designing & Auditing with `morluto/rea`
-This project uses [**REA (Reverse Engineer Anything)**](https://github.com/morluto/rea) (`npx -y rea-agents@latest`) as the inspection and verification harness:
-- **Reference Analysis:** Inspect target/FOSS Android APKs (`inspect-android-package`, `decode-android-resources`, `trace-android-references`) to verify Android scoped storage, Shizuku binder, and Accessibility patterns.
-- **Build & Signature Verification:** Run `rea inspect-apk-signature` on compiled APKs to verify v1/v2/v3 signing schemes and digests.
-- **Device & Wireless ADB Diagnostics:** Use `rea list-adb-devices`, `rea install-adb-package`, `rea inspect-adb-package`, `rea capture-adb-screen`, and `rea read-adb-logcat` against an emulator or wireless ADB device.
+## 4. Verification & Release Pipeline
+- **Automated Testing:** JVM unit tests (`testDebugUnitTest`) validate byte formatting, UAD JSON schema parsing, release tag/changelog comparison, media file MIME/preview classification, and device health scoring; Android instrumented tests (`connectedDebugAndroidTest`) verify runtime UI and navigation across the app.
+- **Release Optimization:** Release builds compile with R8 minification, resource shrinking, and display refresh-rate negotiation for 90Hz/120Hz/144Hz devices.
