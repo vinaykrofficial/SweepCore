@@ -2,8 +2,14 @@ package com.sweepcore.cleaner
 
 import com.sweepcore.cleaner.core.data.Formatters
 import com.sweepcore.cleaner.core.data.media.FilePreviewHelper
+import com.sweepcore.cleaner.core.data.security.SecurityGuardRepository
 import com.sweepcore.cleaner.core.data.update.AppUpdateInstallerRepository
+import com.sweepcore.cleaner.core.model.AutoLaunchApp
 import com.sweepcore.cleaner.core.model.DebloatRisk
+import com.sweepcore.cleaner.core.model.PaymentEnvironmentReport
+import com.sweepcore.cleaner.core.model.SecurityRiskLevel
+import com.sweepcore.cleaner.core.model.SecurityScanItem
+import com.sweepcore.cleaner.core.model.StorageHealthSnapshot
 import com.sweepcore.cleaner.core.model.ThemeMode
 import com.sweepcore.cleaner.core.model.UadEntry
 import java.io.File
@@ -84,5 +90,51 @@ class SweepCoreUnitTest {
         assertFalse(FilePreviewHelper.isImageFile("/sdcard/Movies/clip.mp4"))
         assertEquals("application/vnd.android.package-archive", FilePreviewHelper.resolveMimeType(File("app.apk")))
         assertEquals("text/plain", FilePreviewHelper.resolveMimeType(File("crash.log")))
+    }
+
+    @Test
+    fun healthScore_ratesOptimalAndNeedsAttentionProperly() {
+        val cleanScore = SecurityGuardRepository.computeHealthScore(
+            storageHealth = StorageHealthSnapshot(100_000L, 60_000L, 0.4f, "Nominal", "Healthy"),
+            junkCount = 0,
+            securityItems = emptyList(),
+            paymentReport = PaymentEnvironmentReport(
+                isSafe = true,
+                overlayApps = emptyList(),
+                accessibilityServices = emptyList(),
+                adbEnabled = false,
+                devOptionsEnabled = false,
+                vpnActive = false,
+                wifiSummary = "Wi-Fi",
+                paymentApps = emptyList()
+            ),
+            autoLaunchApps = emptyList()
+        )
+        assertEquals(100, cleanScore.totalScore)
+        assertEquals("Optimal", cleanScore.gradeLabel)
+
+        val degradedScore = SecurityGuardRepository.computeHealthScore(
+            storageHealth = StorageHealthSnapshot(100_000L, 4_000L, 0.96f, "Warm", "Low space"),
+            junkCount = 24,
+            securityItems = listOf(
+                SecurityScanItem("a", "A", "1", "Sideload", SecurityRiskLevel.HIGH, listOf("Risk"), 26, true),
+                SecurityScanItem("b", "B", "1", "Sideload", SecurityRiskLevel.HIGH, listOf("Risk"), 26, true)
+            ),
+            paymentReport = PaymentEnvironmentReport(
+                isSafe = false,
+                overlayApps = listOf("Overlay1", "Overlay2"),
+                accessibilityServices = listOf("Service1"),
+                adbEnabled = true,
+                devOptionsEnabled = true,
+                vpnActive = true,
+                wifiSummary = "Public Wi-Fi",
+                paymentApps = emptyList()
+            ),
+            autoLaunchApps = (1..12).map { i ->
+                AutoLaunchApp("com.app.$i", "App $i", 2, isBackgroundRestricted = false)
+            }
+        )
+        assertTrue(degradedScore.totalScore < 70)
+        assertEquals("Needs Attention", degradedScore.gradeLabel)
     }
 }

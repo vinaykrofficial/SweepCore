@@ -11,6 +11,7 @@ import com.sweepcore.cleaner.core.data.media.FilePreviewHelper
 import com.sweepcore.cleaner.core.data.update.ApkInstallOutcome
 import com.sweepcore.cleaner.core.model.AppSortOption
 import com.sweepcore.cleaner.core.model.AppUpdateInfo
+import com.sweepcore.cleaner.core.model.AutoLaunchApp
 import com.sweepcore.cleaner.core.model.BatteryHealthSnapshot
 import com.sweepcore.cleaner.core.model.BatteryHogApp
 import com.sweepcore.cleaner.core.model.CleanScheduleConfig
@@ -18,14 +19,19 @@ import com.sweepcore.cleaner.core.model.CompressionPreview
 import com.sweepcore.cleaner.core.model.DebloatLogItem
 import com.sweepcore.cleaner.core.model.DebloatPackageItem
 import com.sweepcore.cleaner.core.model.DebloatRisk
+import com.sweepcore.cleaner.core.model.DeviceHealthScore
 import com.sweepcore.cleaner.core.model.DuplicateGroup
 import com.sweepcore.cleaner.core.model.InstalledAppInfo
 import com.sweepcore.cleaner.core.model.JunkCategory
 import com.sweepcore.cleaner.core.model.JunkItem
 import com.sweepcore.cleaner.core.model.LocalApkInfo
 import com.sweepcore.cleaner.core.model.MediaCandidate
+import com.sweepcore.cleaner.core.model.NetworkDiagnosticsSnapshot
+import com.sweepcore.cleaner.core.model.PaymentEnvironmentReport
 import com.sweepcore.cleaner.core.model.PermissionAuditEntry
 import com.sweepcore.cleaner.core.model.ScanHistoryEntry
+import com.sweepcore.cleaner.core.model.SecurityRiskLevel
+import com.sweepcore.cleaner.core.model.SecurityScanItem
 import com.sweepcore.cleaner.core.model.ShizukuState
 import com.sweepcore.cleaner.core.model.StorageHealthSnapshot
 import com.sweepcore.cleaner.core.model.StorageNode
@@ -98,7 +104,21 @@ data class SweepUiState(
     val isScanningApks: Boolean = false,
     val apkScanProgress: Float? = null,
     val localApks: List<LocalApkInfo> = emptyList(),
-    val pickedApk: LocalApkInfo? = null
+    val pickedApk: LocalApkInfo? = null,
+    val healthScore: DeviceHealthScore? = null,
+    val isOptimizingAll: Boolean = false,
+    val optimizeProgress: Float? = null,
+    val isScanningSecurity: Boolean = false,
+    val securityScanProgress: Float? = null,
+    val securityItems: List<SecurityScanItem> = emptyList(),
+    val paymentReport: PaymentEnvironmentReport? = null,
+    val isCheckingPayment: Boolean = false,
+    val isScanningAutoLaunch: Boolean = false,
+    val autoLaunchProgress: Float? = null,
+    val autoLaunchApps: List<AutoLaunchApp> = emptyList(),
+    val isTestingNetwork: Boolean = false,
+    val networkTestProgress: Float? = null,
+    val networkDiagnostics: NetworkDiagnosticsSnapshot? = null
 )
 
 class SweepCoreViewModel(application: Application) : AndroidViewModel(application) {
@@ -149,6 +169,14 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
         val usage = container.appManager.hasUsageStatsPermission()
         val canInstall = container.appUpdater.canRequestPackageInstalls()
         _uiState.update {
+            val storageHealth = container.deviceHealth.getStorageHealth()
+            val score = container.securityGuard.computeHealthScore(
+                storageHealth = storageHealth,
+                junkCount = it.junkItems.size,
+                securityItems = it.securityItems,
+                paymentReport = it.paymentReport,
+                autoLaunchApps = it.autoLaunchApps
+            )
             it.copy(
                 hasAllFilesAccess = allFiles,
                 hasUsageStatsAccess = usage,
@@ -158,7 +186,8 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
                 scanHistory = container.db.getScanHistory(),
                 debloatLogs = container.db.getDebloatLogs(),
                 batteryHealth = container.deviceHealth.getBatteryHealth(),
-                storageHealth = container.deviceHealth.getStorageHealth()
+                storageHealth = storageHealth,
+                healthScore = score
             )
         }
         viewModelScope.launch {
@@ -834,4 +863,222 @@ class SweepCoreViewModel(application: Application) : AndroidViewModel(applicatio
     fun openBatterySettings() = container.deviceHealth.openBatteryOptimizationSettings()
     fun openAppSettings(pkg: String) = container.deviceHealth.openAppSettings(pkg)
     fun openAppNotifications(pkg: String) = container.deviceHealth.openAppNotificationSettings(pkg)
+
+    // OnePlus Phone Manager Suite: Health Score, One-Tap Optimize, Security, Payment Guard, Auto-Launch & Diagnostics
+
+    val liveSensorsFlow = container.diagnostics.observeLiveSensors()
+
+    private fun updateHealthScore(state: SweepUiState): SweepUiState {
+        val score = container.securityGuard.computeHealthScore(
+            storageHealth = state.storageHealth,
+            junkCount = state.junkItems.size,
+            securityItems = state.securityItems,
+            paymentReport = state.paymentReport,
+            autoLaunchApps = state.autoLaunchApps
+        )
+        return state.copy(healthScore = score)
+    }
+
+    fun runOneTapOptimize() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isOptimizingAll = true, optimizeProgress = 0.08f) }
+            val ticker = launchProgressTicker { p -> _uiState.update { it.copy(optimizeProgress = p) } }
+            try {
+                val cfg = _uiState.value.config
+                val storageHealth = container.deviceHealth.getStorageHealth()
+                val scannedJunk = if (container.storageScanner.hasAllFilesAccess()) {
+                    container.storageScanner.scanAllJunk(cfg)
+                } else {
+                    emptyList()
+                }
+                _uiState.update { it.copy(optimizeProgress = 0.35f) }
+
+                val safeJunk = scannedJunk.filter {
+                    it.category == JunkCategory.EMPTY_AND_TEMP
+                }
+                val cleanResult = if (safeJunk.isNotEmpty() && !cfg.dryRunMode) {
+                    container.storageScanner.cleanItems(
+                        items = safeJunk,
+                        dryRun = false,
+                        moveToTrash = cfg.moveToTrashByDefault,
+                        retentionDays = cfg.trashRetentionDays
+                    )
+                } else {
+                    null
+                }
+                val remainingJunk = if (cleanResult != null && !cleanResult.wasDryRun) {
+                    val cleanedIds = safeJunk.map { it.id }.toSet()
+                    scannedJunk.filterNot { it.id in cleanedIds }
+                } else {
+                    scannedJunk
+                }
+                val overview = container.storageScanner.getStorageOverview(remainingJunk)
+                _uiState.update { it.copy(optimizeProgress = 0.62f) }
+
+                val securityItems = container.securityGuard.runSecurityScan()
+                val paymentReport = container.securityGuard.checkPaymentEnvironment()
+                _uiState.update { it.copy(optimizeProgress = 0.84f) }
+
+                val autoLaunchApps = container.securityGuard.scanAutoLaunchApps()
+                ticker.cancel()
+                _uiState.update { it.copy(optimizeProgress = 1f) }
+                delay(110L)
+
+                var finalScore = 100
+                _uiState.update {
+                    val updated = updateHealthScore(
+                        it.copy(
+                            isOptimizingAll = false,
+                            optimizeProgress = null,
+                            storageHealth = storageHealth,
+                            junkItems = remainingJunk,
+                            storageOverview = overview,
+                            securityItems = securityItems,
+                            paymentReport = paymentReport,
+                            autoLaunchApps = autoLaunchApps,
+                            trashEntries = container.db.getTrashEntries(),
+                            scanHistory = container.db.getScanHistory()
+                        )
+                    )
+                    finalScore = updated.healthScore?.totalScore ?: 100
+                    updated
+                }
+
+                val junkNote = if (cleanResult != null && cleanResult.itemsAffected > 0) {
+                    " • Cleared ${cleanResult.itemsAffected} temp items (${Formatters.formatBytes(cleanResult.bytesReclaimed)})"
+                } else {
+                    ""
+                }
+                _messages.emit("Optimized! Health score $finalScore/100$junkNote")
+            } finally {
+                ticker.cancel()
+                _uiState.update { it.copy(isOptimizingAll = false, optimizeProgress = null) }
+            }
+        }
+    }
+
+    fun runSecurityAndPaymentScan() {
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(isScanningSecurity = true, securityScanProgress = 0.1f, isCheckingPayment = true)
+            }
+            val ticker = launchProgressTicker { p -> _uiState.update { it.copy(securityScanProgress = p) } }
+            try {
+                val items = container.securityGuard.runSecurityScan()
+                _uiState.update { it.copy(securityScanProgress = 0.7f) }
+                val payReport = container.securityGuard.checkPaymentEnvironment()
+                ticker.cancel()
+                _uiState.update { it.copy(securityScanProgress = 1f) }
+                delay(100L)
+                _uiState.update {
+                    updateHealthScore(
+                        it.copy(
+                            isScanningSecurity = false,
+                            securityScanProgress = null,
+                            isCheckingPayment = false,
+                            securityItems = items,
+                            paymentReport = payReport
+                        )
+                    )
+                }
+                val flagged = items.count { it.riskLevel != SecurityRiskLevel.SAFE }
+                _messages.emit("Security audit complete: $flagged flagged across ${items.size} apps")
+            } finally {
+                ticker.cancel()
+                _uiState.update {
+                    it.copy(
+                        isScanningSecurity = false,
+                        securityScanProgress = null,
+                        isCheckingPayment = false
+                    )
+                }
+            }
+        }
+    }
+
+    fun scanAutoLaunch() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isScanningAutoLaunch = true, autoLaunchProgress = 0.12f) }
+            val ticker = launchProgressTicker { p -> _uiState.update { it.copy(autoLaunchProgress = p) } }
+            try {
+                val apps = container.securityGuard.scanAutoLaunchApps()
+                ticker.cancel()
+                _uiState.update { it.copy(autoLaunchProgress = 1f) }
+                delay(100L)
+                _uiState.update {
+                    updateHealthScore(
+                        it.copy(
+                            isScanningAutoLaunch = false,
+                            autoLaunchProgress = null,
+                            autoLaunchApps = apps
+                        )
+                    )
+                }
+            } finally {
+                ticker.cancel()
+                _uiState.update { it.copy(isScanningAutoLaunch = false, autoLaunchProgress = null) }
+            }
+        }
+    }
+
+    fun toggleAutoLaunchRestrict(targetApp: AutoLaunchApp) {
+        viewModelScope.launch {
+            val nextRestrict = !targetApp.isBackgroundRestricted
+            val result = container.securityGuard.setAutoLaunchRestricted(targetApp.packageName, nextRestrict)
+            if (result.isSuccess) {
+                _uiState.update { state ->
+                    val updatedList = state.autoLaunchApps.map {
+                        if (it.packageName == targetApp.packageName) it.copy(isBackgroundRestricted = nextRestrict) else it
+                    }
+                    updateHealthScore(state.copy(autoLaunchApps = updatedList))
+                }
+                _messages.emit(if (nextRestrict) "Restricted ${targetApp.label} auto-launch" else "Allowed ${targetApp.label} auto-launch")
+            } else {
+                _messages.emit(result.output)
+                container.deviceHealth.openAppSettings(targetApp.packageName)
+            }
+        }
+    }
+
+    fun launchAppSafely(packageName: String) {
+        val launched = container.securityGuard.launchApp(packageName)
+        if (!launched) {
+            viewModelScope.launch { _messages.emit("Unable to launch $packageName") }
+        }
+    }
+
+    fun runNetworkDiagnostics() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isTestingNetwork = true, networkTestProgress = 0.14f) }
+            val ticker = launchProgressTicker { p -> _uiState.update { it.copy(networkTestProgress = p) } }
+            try {
+                val snapshot = container.diagnostics.measureNetworkDiagnostics()
+                ticker.cancel()
+                _uiState.update { it.copy(networkTestProgress = 1f) }
+                delay(100L)
+                _uiState.update {
+                    it.copy(
+                        isTestingNetwork = false,
+                        networkTestProgress = null,
+                        networkDiagnostics = snapshot
+                    )
+                }
+            } finally {
+                ticker.cancel()
+                _uiState.update { it.copy(isTestingNetwork = false, networkTestProgress = null) }
+            }
+        }
+    }
+
+    fun triggerVibrationTest() {
+        val ok = container.diagnostics.triggerVibrationTest()
+        viewModelScope.launch {
+            _messages.emit(
+                if (ok) "Haptic pulse pattern triggered" else "Vibrator hardware unavailable"
+            )
+        }
+    }
+
+    fun openOemSecuritySettings() = container.diagnostics.openOemSecuritySettings()
+    fun openDataUsageSettings() = container.diagnostics.openDataUsageSettings()
 }

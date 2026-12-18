@@ -6,9 +6,11 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.sweepcore.cleaner.core.data.apps.AppManagerRepository
 import com.sweepcore.cleaner.core.data.db.SweepCoreDatabase
+import com.sweepcore.cleaner.core.data.diagnostics.DiagnosticsRepository
 import com.sweepcore.cleaner.core.data.health.DeviceHealthRepository
 import com.sweepcore.cleaner.core.data.media.MediaOptimizerRepository
 import com.sweepcore.cleaner.core.data.prefs.SweepCorePreferences
+import com.sweepcore.cleaner.core.data.security.SecurityGuardRepository
 import com.sweepcore.cleaner.core.data.shizuku.ShizukuBridge
 import com.sweepcore.cleaner.core.data.storage.StorageScannerRepository
 import com.sweepcore.cleaner.core.data.update.AppUpdateInstallerRepository
@@ -34,6 +36,12 @@ class AppContainer(app: Application) {
     }
     val appUpdater: AppUpdateInstallerRepository by lazy {
         AppUpdateInstallerRepository(app, shizukuBridge)
+    }
+    val securityGuard: SecurityGuardRepository by lazy {
+        SecurityGuardRepository(app, shizukuBridge)
+    }
+    val diagnostics: DiagnosticsRepository by lazy {
+        DiagnosticsRepository(app)
     }
 }
 

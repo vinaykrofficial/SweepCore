@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoDelete
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.History
@@ -52,6 +53,9 @@ import com.sweepcore.cleaner.ui.components.StorageDonutChart
 import com.sweepcore.cleaner.ui.components.SweepBentoCard
 import com.sweepcore.cleaner.ui.components.SweepIcons
 import com.sweepcore.cleaner.ui.components.categoryColor
+import com.sweepcore.cleaner.ui.theme.StatusDanger
+import com.sweepcore.cleaner.ui.theme.StatusHealthy
+import com.sweepcore.cleaner.ui.theme.StatusInfo
 import com.sweepcore.cleaner.ui.theme.StatusWarning
 import com.sweepcore.cleaner.ui.theme.pressScale
 
@@ -165,6 +169,92 @@ fun DashboardScreen(
                                     Text("Usage Access")
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            val score = state.healthScore
+            val scoreVal = score?.totalScore ?: 100
+            val scoreColor = when {
+                scoreVal >= 88 -> StatusHealthy
+                scoreVal >= 70 -> StatusInfo
+                else -> StatusWarning
+            }
+            SweepBentoCard {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Surface(
+                                color = scoreColor.copy(alpha = 0.14f),
+                                shape = CircleShape,
+                                modifier = Modifier.size(56.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "$scoreVal",
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = scoreColor
+                                    )
+                                }
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        text = "Phone Health",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Surface(
+                                        color = scoreColor.copy(alpha = 0.15f),
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Text(
+                                            text = score?.gradeLabel ?: "Optimal",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = scoreColor,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = score?.summary ?: "Tap Optimize to run full storage, security & startup check",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        ProgressActionButton(
+                            label = "Optimize",
+                            runningLabel = "Optimizing",
+                            isRunning = state.isOptimizingAll,
+                            progress = state.optimizeProgress,
+                            icon = Icons.Rounded.AutoFixHigh,
+                            onClick = vm::runOneTapOptimize
+                        )
+                    }
+                    if (score != null) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            ScorePillChip("Storage", score.storageScore)
+                            ScorePillChip("Security", score.securityScore)
+                            ScorePillChip("Startup", score.startupScore)
+                            ScorePillChip("Payment", score.paymentScore)
                         }
                     }
                 }
@@ -355,5 +445,26 @@ fun DashboardScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ScorePillChip(label: String, value: Int) {
+    val color = when {
+        value >= 88 -> StatusHealthy
+        value >= 70 -> StatusInfo
+        else -> StatusDanger
+    }
+    Surface(
+        color = color.copy(alpha = 0.12f),
+        shape = RoundedCornerShape(8.dp)
+    ) {
+        Text(
+            text = "$label $value",
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = color,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+        )
     }
 }

@@ -293,6 +293,7 @@ data class AppUpdateInfo(
     val htmlUrl: String
 )
 
+@Immutable
 data class LocalApkInfo(
     val path: String,
     val fileName: String,
@@ -305,6 +306,75 @@ data class LocalApkInfo(
     val sizeBytes: Long,
     val installedVersionCode: Long?,
     val lastModifiedMs: Long
+)
+
+enum class SecurityRiskLevel(val label: String) {
+    HIGH("High Risk"),
+    MEDIUM("Medium Risk"),
+    LOW("Advisory"),
+    SAFE("Verified Safe")
+}
+
+@Immutable
+data class SecurityScanItem(
+    val packageName: String,
+    val appLabel: String,
+    val versionName: String,
+    val installSource: String,
+    val riskLevel: SecurityRiskLevel,
+    val reasons: List<String>,
+    val targetSdk: Int,
+    val isSideloaded: Boolean
+)
+
+@Immutable
+data class InstalledPaymentApp(
+    val packageName: String,
+    val label: String,
+    val installer: String,
+    val isTrustedStore: Boolean
+)
+
+@Immutable
+data class PaymentEnvironmentReport(
+    val isSafe: Boolean,
+    val overlayApps: List<String>,
+    val accessibilityServices: List<String>,
+    val adbEnabled: Boolean,
+    val devOptionsEnabled: Boolean,
+    val vpnActive: Boolean,
+    val wifiSummary: String,
+    val paymentApps: List<InstalledPaymentApp>
+)
+
+@Immutable
+data class AutoLaunchApp(
+    val packageName: String,
+    val label: String,
+    val receiverCount: Int,
+    val isBackgroundRestricted: Boolean
+)
+
+@Immutable
+data class NetworkDiagnosticsSnapshot(
+    val transportLabel: String,
+    val linkDetails: String,
+    val linkSpeedMbps: Int,
+    val signalDbm: Int,
+    val vpnActive: Boolean,
+    val dnsLatencyMs: Long,
+    val tcpLatencyMs: Long
+)
+
+@Immutable
+data class DeviceHealthScore(
+    val totalScore: Int,
+    val gradeLabel: String,
+    val storageScore: Int,
+    val securityScore: Int,
+    val startupScore: Int,
+    val paymentScore: Int,
+    val summary: String
 )
 
 data class ScanHistoryEntry(
