@@ -19,7 +19,7 @@ Built with **Kotlin**, **Jetpack Compose (Material 3)**, **Wallpaper-Linked Mate
 </p>
 
 <p>
-  <a href="https://github.com/vinaykrofficial/SweepCore/releases/latest/download/SweepCore-v1.0.0.apk">
+  <a href="https://github.com/vinaykrofficial/SweepCore/releases/latest/download/SweepCore-v1.0.1.apk">
     <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20Download%20SweepCore%20APK-Latest%20Release-059669?style=for-the-badge&logo=android&logoColor=white" alt="Download SweepCore APK" />
   </a>
   &nbsp;
